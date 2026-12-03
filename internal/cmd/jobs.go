@@ -262,9 +262,10 @@ of all pages added up, and next_cursor when pages are left). Postings are third-
 			resume, _ = body["cursor"].(string)
 		}
 		// --all stopped before the end (a failed page, or --max-pages): the cursor
-		// is needed to resume, so it is printed even with -q and in JSON mode.
+		// is needed to resume, so the table view prints it even with -q. JSON mode
+		// carries it as next_cursor and keeps stderr for the problem document.
 		early := jobsFlags.all && resume != ""
-		if early {
+		if early && !p.JSON {
 			fmt.Fprintf(p.Err, "resume with: --cursor %s\n", resume)
 		}
 
