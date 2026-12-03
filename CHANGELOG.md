@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 — 2026-12-03: Job search
+
+- **Added:** `spicrawl jobs search [title]` searches Spicrawl's index of open job postings (`POST /v1/jobs/search`, 2 credits a search). Flags for every request field: `--company`, `--posting-id`, `--posted-within`, `--first-seen-within`, `--region`, `--country`, `--workplace` (or `--remote`), `--visa-sponsorship`, `--platform`, `--seniority`, `--employment-type`, `--skill`, `--language`, `--salary-min` with `--salary-currency`, `--status`, `--include-description`, `--find-contacts`, `--limit` and `--cursor`; `--company` is repeated once per company (names may contain commas); the other array flags take comma lists or repeats. The terminal view is a table of title, company, location, workplace, posted date and apply URL, with the credits used and the next cursor under it; `--json` prints the API's answer unchanged. `--all` follows the cursor to the last page (one search, 2 credits, per page) and with `--json` prints one merged answer. A workspace may run a limited number of searches a day (5 by default; each page is one), so `--max-pages N` caps `--all`, and when a later page fails (for example at the daily limit) the pages already read are printed with the `next_cursor` to resume from before the error is reported.
+
 ## 0.2.2 — 2026-11-28: Feedback
 
 - **Added:** `spicrawl feedback <request-id>` reports how a request went: `--up` or `--down` (the default), `--kind` (broken, wrong_result, missing, confusing, other), `--impact` (blocked, worked_around, friction), `--intent` and `-m/--comment`. A thumbs-down on a charged request refunds its credits, up to the period's cap. Reporting the same request again prints "Already reported." `--json` prints the API's answer unchanged.

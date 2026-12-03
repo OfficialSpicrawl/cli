@@ -4463,16 +4463,31 @@ components:
             Words to match in the job title. Web-search syntax: `backend engineer` matches both words,
             `"staff engineer"` a phrase, `engineer -senior` excludes a word, `ml or "machine learning"`
             matches either. Optional: a blank title is treated as absent. Without a title, the request
-            must carry at least one filter (`posted_within`, `region`, `country`, `workplace`,
+            must carry at least one filter (`posting_id`, `companies`, `first_seen_within`, `posted_within`, `region`, `country`, `workplace`,
             `visa_sponsorship: true`, `platforms`, `seniority`, `employment_type`, `skills`, `language`
             or `salary_min`), or it is a `400` with `ERR::REQUEST::MISSING_PARAMETER`.
           examples:
           - backend engineer -senior
+        companies:
+          type: array
+          maxItems: 25
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+          description: Match any listed employer by exact company name, ignoring case and outer spaces. Nothing else is fuzzy, so "Stripe" does not match "Stripe, Inc." Counts as a filter on its own.
+        posting_id:
+          type: string
+          description: Exact platform-prefixed ID from a search result. Use status any to include closed postings.
+        first_seen_within:
+          type: string
+          pattern: '^([1-9]|[1-6][0-9]|7[0-2])h$|^([1-9]|[12][0-9]|30)d$'
+          description: Match postings first indexed by Spicrawl in this rolling window, independently of the posting date.
         posted_within:
           type: string
           pattern: '^([1-9]|[1-6][0-9]|7[0-2])h$|^([1-9]|[12][0-9]|30)d$'
           description: |
-            Only postings first seen within this window, as hours (`1h` to `72h`) or days (`1d` to `30d`).
+            Only postings with a posting date within this window, as hours (`1h` to `72h`) or days (`1d` to `30d`).
             Omitted means any age. Results are only as fresh as the crawl: boards are re-read about every
             6 hours, so a posting from the last hour may not be indexed yet.
           examples:
@@ -4608,6 +4623,25 @@ components:
       type: object
       required: [jobs, credits_used]
       properties:
+        company_matches:
+          type: array
+          description: Optional first-page summary for a target company list. Includes requested employers with matching postings beyond this page and unmatched employers, even on an empty first page. Names retain input order and case-insensitive duplicates appear once. If the check is unavailable the field is omitted.
+          items:
+            type: object
+            required: [company, matched]
+            properties:
+              company: { type: string }
+              matched: { type: boolean }
+              posting_url: { type: string, description: "A representative posting matching the submitted filters, when available." }
+              posting_title: { type: string, description: "Title of the same representative posting." }
+              posting_id: { type: string, description: "ID of the representative posting. Use this as the posting_id filter to recheck that exact role." }
+              posting_status: { type: string, enum: [open, closed], description: "Indexed status of the representative posting at search time." }
+              last_seen_at: { type: string, format: date-time, description: "When Spicrawl last observed that posting." }
+              closed_at: { type: string, format: date-time, description: "When Spicrawl recorded that posting as closed. Only present for closed postings." }
+              first_seen_at: { type: string, format: date-time, description: "When Spicrawl first indexed that posting." }
+        matches_without_date_filters:
+          type: boolean
+          description: Present and true when an empty first-page employer search has a confirmed match with both date filters cleared. The check costs no extra credits. An absent field gives no information about other dates.
         jobs:
           type: array
           description: Newest first.
@@ -4737,6 +4771,10 @@ components:
           type: string
           maxLength: 20000
           description: The posting's plain text. Present only when `include_description` was `true`. May be empty when the description is not available.
+        contact_lookup_source:
+          type: string
+          enum: [yc_company_page, company_site]
+          description: Available lookup source for this posting when it has no named people. Checking availability does not perform a lookup.
         people:
           type: array
           description: Hiring contacts. Usually empty. Entries from the posting itself (YC hiring managers; Wellfound founders and hiring contact), and, with `find_contacts`, contacts found for the company.
@@ -10496,7 +10534,7 @@ paths:
         about every 6 hours. The request reads the index; it does not fetch the boards.
         Evergreen catch-all listings ("Join our Talent Community", "General application") are not indexed.
 
-        Results are ordered newest first, one page per call; pass `next_cursor` back as `cursor` for the next.
+        With `first_seen_within`, results show the newest discoveries first. Other searches show the most recently posted roles first. Pass `next_cursor` back as `cursor` for the next page.
         By default only open postings are returned (`status: open`). `status: closed` or `status: any` also
         returns postings that left their board. A posting that leaves its board is marked `closed` and kept
         for 30 days, then removed. `closed_at` is when the crawler noticed, up to one crawl interval after it
@@ -10520,7 +10558,7 @@ paths:
 
         With `find_contacts: true` the request also costs 5 credits for each posting that gets contacts; a posting
         that already names people, or for which nothing is found, costs nothing extra, and a cached lookup costs
-        the same as a fresh one. The organization must have room for 2 + 5 × `limit` when the request starts.
+        the same as a fresh one. An exact `posting_id` reserves 7 credits. Other contact searches reserve 2 + 5 × `limit`.
         `find_contacts` caps `limit` at 10 and can take up to about 30 seconds.
 
         Unknown fields are a `400`. A search with a blank or missing `title` and no other filter is `400 ERR::REQUEST::MISSING_PARAMETER`; every

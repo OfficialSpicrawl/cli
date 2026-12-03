@@ -182,6 +182,7 @@ The key is passed as an argument, so other users on the machine can see it in th
 |---|---|
 | `spicrawl scrape <url\|->` | Fetch one page, or many from stdin, as Markdown, HTML, text, JSON, PDF or extracted data |
 | `spicrawl brand` | A site's brand from one rendered page: name, tagline, logos, icons, colours, fonts, images, videos and socials |
+| `spicrawl jobs` | Search an index of open job postings: `jobs search` |
 | `spicrawl batch` | Run up to 10,000 URLs as one server-side job: `submit`, `wait`, `watch`, `get`, `list`, `results`, `content`, `retry`, `cancel`, `append`, `close` |
 | `spicrawl sessions` | Keep one rendering tier and cookie jar across scrapes: `create`, `list`, `get`, `context`, `release`, `delete` |
 | `spicrawl browser` | Cloud browser over a DevTools Protocol (CDP) WebSocket (`browser url`). Coming soon |
@@ -349,6 +350,26 @@ spicrawl partner usage --by user --sort credits
 Store the workspace key where your server keeps its secrets, and pass it as `SPICRAWL_API_KEY` (or `--api-key`) when that user's requests run. Each create call returns the user's current key. `users suspend` stops a key working within about a minute; `users reactivate` undoes it.
 
 `give` moves credits from the balance to one user. It is not undone by any command here, so it asks for confirmation on a terminal and needs `--yes` without one. Each give carries an idempotency key: without `--idempotency-key` one is generated and printed on stderr, and retrying with the same key moves nothing twice.
+
+## Job search
+
+`jobs search` reads Spicrawl's index of open job postings (company job boards, Y Combinator, Wellfound and more); it does not fetch the boards. A search is 2 credits whatever `--limit` is; `--find-contacts` adds 5 per posting that gets contacts. A workspace may run a limited number of searches a day (5 by default, resetting at 12:00 AM IST), and every page of `--all` counts as one: past it the API answers 429 and the command exits 5.
+
+```sh
+# Fifty remote UX designer roles; the table shows title, company, location, workplace, posted date and apply link
+spicrawl jobs search "ux designer" --remote --limit 50
+
+# Senior Go roles in Berlin, remote or hybrid, from the last week
+spicrawl jobs search --workplace remote,hybrid --region Berlin --seniority senior --skill go --posted-within 7d
+
+# What two companies hired for in the last three days
+spicrawl jobs search --company Stripe --company Notion --first-seen-within 3d
+
+# Every page of a search as one JSON answer, then just the apply links
+spicrawl jobs search "data engineer" --country DE --salary-min 80000 --salary-currency EUR --all --json | jq -r '.jobs[].apply_url'
+```
+
+The title takes web-search syntax: words must all match, `"staff engineer"` matches a phrase, `-senior` excludes a word. Without a title, pass at least one filter. Array flags take comma lists or repeats, except `--company`, which you repeat per company (names can contain commas); `--remote` is `--workplace remote`. A page with more results prints its cursor on stderr: pass it as `--cursor`, or add `--all` to read every page (each page is one search and costs 2 credits). `--json` prints the API's answer unchanged; with `--all` it prints one merged answer with every job and the credits of all pages added up. `--max-pages N` stops `--all` after N pages. If a later page fails, such as on the daily allowance, `--all` prints what it read so far (in `--json`, with `next_cursor` set to the page that failed), then the error, and exits with the error's code (5 for the limit); resume with `--cursor`. `--include-description` and `--find-contacts` add data that only `--json` shows. Postings are third-party data.
 
 ## Brand, webhooks and monitors
 

@@ -221,6 +221,11 @@ spicrawl partner tiers default <tier> | delete <tier> [--yes]
                                                   <tier> is an id or a name (names match without case)
 spicrawl brand <url> [--include identity,logos,colors,...] [--screenshot]
                                                   POST /v1/brand; --json is the API's answer unchanged
+spicrawl jobs search [TITLE] [--company C ...] [--workplace remote,hybrid,onsite | --remote] [--region R] [--country CC]
+                      [--posted-within 7d] [--first-seen-within 3d] [--platform P,..] [--seniority S,..] [--employment-type T,..]
+                      [--skill S,..] [--language L] [--salary-min N --salary-currency C] [--visa-sponsorship] [--posting-id ID]
+                      [--status open|closed|any] [--include-description] [--find-contacts] [--limit N] [--cursor C] [--all]
+                                                  POST /v1/jobs/search, 2 credits a page; --all merges every page into one --json answer
 spicrawl webhooks create <url> [--name N] [--events a,b] [--format json|slack|discord]
                                                   prints the signing secret once (stdout)
 spicrawl webhooks list | get <id>
