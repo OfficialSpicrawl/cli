@@ -90,5 +90,19 @@ func init() {
 		goldenCase{name: "monitors_human/check_failed", human: true, args: []string{"monitors", "check", mon}, server: bmServe("POST /v1/monitors/{id}/check", 200, `{"outcome":"failed","event_id":null,"credits":0,"run":null}`)},
 		goldenCase{name: "monitors_human/changes", human: true, args: []string{"monitors", "changes", mon, "--limit", "2"}, server: bmServe("GET /v1/monitors/{id}/changes", 200, bmChanges)},
 		goldenCase{name: "monitors_human/pages", human: true, args: []string{"monitors", "pages", mon, "--cursor", "cur_1"}, server: bmServe("GET /v1/monitors/{id}/pages", 200, bmPages)},
+
+		// monitors review and latest
+		goldenCase{name: "monitors/latest", args: []string{"monitors", "latest", "--unreviewed"}, server: bmServe("GET /v1/monitors/latest-changes", 200, mrLatest)},
+		goldenCase{name: "monitors/review", args: []string{"monitors", "review", mon, mrEvent}, server: bmServe("POST /v1/monitors/{id}/changes/{event}/review", 200, mrReviewed)},
+		goldenCase{name: "monitors/review_no_change", args: []string{"monitors", "review", mon}, stderr: true, server: bmServe("GET /v1/monitors/{id}/changes", 200, `{"data":[]}`)},
+		goldenCase{name: "monitors_human/latest", human: true, args: []string{"monitors", "latest"}, server: bmServe("GET /v1/monitors/latest-changes", 200, mrLatest)},
+		goldenCase{name: "monitors_human/latest_empty", human: true, args: []string{"monitors", "latest", "--unreviewed"}, stderr: true, server: bmServe("GET /v1/monitors/latest-changes", 200, `{"data":[]}`)},
+		goldenCase{name: "monitors_human/review_latest", human: true, args: []string{"monitors", "review", mon}, server: goldenServe(map[string]http.HandlerFunc{
+			"GET /v1/monitors/{id}/changes":                 gJSON(200, `{"data":[{"id":"`+mrEvent+`","detected_at":"2026-11-25T08:00:00Z","reviewed_at":null}]}`),
+			"POST /v1/monitors/{id}/changes/{event}/review": gJSON(200, mrReviewed),
+		})},
+		goldenCase{name: "monitors_human/review_undo", human: true, args: []string{"monitors", "review", mon, mrEvent, "--undo"}, server: bmServe("DELETE /v1/monitors/{id}/changes/{event}/review", 200, mrCleared)},
+		goldenCase{name: "monitors_human/review_not_found", human: true, args: []string{"monitors", "review", mon, mrEvent}, stderr: true,
+			server: goldenServe(map[string]http.HandlerFunc{"POST /v1/monitors/{id}/changes/{event}/review": gProblem(404, "ERR::REQUEST::NOT_FOUND", "No such change for this monitor.")})},
 	)
 }

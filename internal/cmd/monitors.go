@@ -29,10 +29,15 @@ every page under the URL's host, up to --max-pages; its changes list the pages t
 changed, were added or were removed.
 
 "check" runs one check now and shows its outcome. A monitor disables itself after
-repeated failures or when it runs out of credits; "update --enable" turns it back on.`,
+repeated failures or when it runs out of credits; "update --enable" turns it back on.
+
+"latest" lists each monitor's latest change; "review" marks a change as seen, for the
+whole workspace.`,
 	Example: `  spicrawl monitors create https://example.com/pricing --selector '.plan-price' --every 1h --webhook <id>
   spicrawl monitors create https://example.com --site --max-pages 200 --include '/blog/*' --every 1d
-  spicrawl monitors changes <id> --limit 5`,
+  spicrawl monitors changes <id> --limit 5
+  spicrawl monitors latest --unreviewed
+  spicrawl monitors review <id>`,
 }
 
 var (
@@ -42,6 +47,8 @@ var (
 	monitorYes          bool
 	monitorEnable       bool
 	monitorDisable      bool
+	monitorUnreviewed   bool
+	monitorUndo         bool
 )
 
 // monitorOpts are the flags create and update share. Each is read only when
@@ -513,6 +520,7 @@ type monitorChangeOut struct {
 		Counts monitorRunOut `json:"counts"`
 	} `json:"summary"`
 	NotifiedAt *string `json:"notified_at"`
+	ReviewedAt *string `json:"reviewed_at"`
 }
 
 // monitorChangeText is what changed: the page's diff size, or a site run's counts.
@@ -573,9 +581,9 @@ change's diff (or, for a site monitor, its summary); the table shows the size of
 			if c.NotifiedAt != nil {
 				notified = "yes"
 			}
-			rows = append(rows, []string{c.DetectedAt, c.ID, monitorChangeText(c), notified})
+			rows = append(rows, []string{c.DetectedAt, c.ID, monitorChangeText(c), notified, partnerDash(derefText(c.ReviewedAt))})
 		}
-		viewTable(p, outUI(p), []string{"DETECTED", "ID", "CHANGE", "NOTIFIED"}, rows, nil)
+		viewTable(p, outUI(p), []string{"DETECTED", "ID", "CHANGE", "NOTIFIED", "REVIEWED"}, rows, nil)
 		return nil
 	},
 }
@@ -637,6 +645,133 @@ printed on stderr as --cursor to read on.`,
 	},
 }
 
+// monitorLatestOut is one row of GET /v1/monitors/latest-changes.
+type monitorLatestOut struct {
+	MonitorID  string  `json:"monitor_id"`
+	EventID    string  `json:"event_id"`
+	DetectedAt string  `json:"detected_at"`
+	ReviewedAt *string `json:"reviewed_at"`
+}
+
+// monitorLatest reads the latest change of every changed monitor.
+func monitorLatest(cmd *cobra.Command, unreviewed bool) ([]byte, []monitorLatestOut, error) {
+	var q url.Values
+	if unreviewed {
+		q = url.Values{"reviewed": {"false"}}
+	}
+	resp, err := apiCall(cmd, http.MethodGet, "/v1/monitors/latest-changes", q, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	var list struct {
+		Data []monitorLatestOut `json:"data"`
+	}
+	if err := partnerDecode(resp.Body, &list); err != nil {
+		return nil, nil, err
+	}
+	return resp.Body, list.Data, nil
+}
+
+var monitorsLatestCmd = &cobra.Command{
+	Use:   "latest",
+	Short: "The latest change of each monitor that has one (GET /v1/monitors/latest-changes)",
+	Long: `One row per monitor that has a confirmed change: its latest change's event id, when it
+was detected and when it was reviewed. --unreviewed keeps only the changes nobody has
+marked reviewed. Reviewed state is shared by everyone in the workspace. Reading it costs
+no credits.`,
+	Example: `  spicrawl monitors latest --unreviewed
+  spicrawl monitors latest --json | jq -r '.data[].event_id'`,
+	Args: cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, _ []string) error {
+		raw, data, err := monitorLatest(cmd, monitorUnreviewed)
+		if err != nil {
+			return err
+		}
+		p := Printer()
+		if p.JSON {
+			return p.RawJSON(raw)
+		}
+		if len(data) == 0 {
+			if monitorUnreviewed {
+				p.Info("nothing to review")
+			} else {
+				p.Info("no changes yet")
+			}
+			return nil
+		}
+		rows := make([][]string, 0, len(data))
+		for _, c := range data {
+			rows = append(rows, []string{c.MonitorID, c.EventID, c.DetectedAt, partnerDash(derefText(c.ReviewedAt))})
+		}
+		viewTable(p, outUI(p), []string{"MONITOR", "EVENT", "DETECTED", "REVIEWED"}, rows, nil)
+		return nil
+	},
+}
+
+var monitorsReviewCmd = &cobra.Command{
+	Use:   "review <monitor-id> [event-id]",
+	Short: "Mark a change reviewed, or --undo (POST|DELETE /v1/monitors/{monitorID}/changes/{eventID}/review)",
+	Long: `Mark one change of a monitor as reviewed. Without an event id it is the monitor's latest
+change. Reviewed state belongs to the workspace, not to the API key: everyone who can see
+the monitor sees it. Marking an already reviewed change keeps the first review time.
+--undo clears the mark. No credits are spent.`,
+	Example: `  spicrawl monitors review 0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d70
+  spicrawl monitors review 0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d70 0190f600-0000-7000-8000-000000000001 --undo`,
+	Args: cobra.RangeArgs(1, 2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		mon := args[0]
+		var event string
+		if len(args) == 2 {
+			event = args[1]
+		} else {
+			q := url.Values{"limit": {"1"}}
+			resp, err := apiCall(cmd, http.MethodGet, "/v1/monitors/"+url.PathEscape(mon)+"/changes", q, nil)
+			if err != nil {
+				return err
+			}
+			var list struct {
+				Data []struct {
+					ID string `json:"id"`
+				} `json:"data"`
+			}
+			if err := partnerDecode(resp.Body, &list); err != nil {
+				return err
+			}
+			if len(list.Data) > 0 {
+				event = list.Data[0].ID
+			}
+			if event == "" {
+				return Usagef("monitor %s has no change to review yet", mon)
+			}
+		}
+		method := http.MethodPost
+		if monitorUndo {
+			method = http.MethodDelete
+		}
+		resp, err := apiCall(cmd, method, "/v1/monitors/"+url.PathEscape(mon)+"/changes/"+url.PathEscape(event)+"/review", nil, nil)
+		if err != nil {
+			return err
+		}
+		p := Printer()
+		if p.JSON {
+			return p.RawJSON(resp.Body)
+		}
+		var res struct {
+			ReviewedAt *string `json:"reviewed_at"`
+		}
+		if err := partnerDecode(resp.Body, &res); err != nil {
+			return err
+		}
+		u := outUI(p)
+		if res.ReviewedAt == nil {
+			fmt.Fprintf(p.Out, "%sCleared the review of change %s\n", viewLead(u, markOK), event)
+		} else {
+			fmt.Fprintf(p.Out, "%sMarked change %s reviewed (%s)\n", viewLead(u, markOK), event, *res.ReviewedAt)
+		}
+		return nil
+	},
+}
+
 func init() {
 	monitorAddFlags(monitorsCreateCmd, &monitorFlags, true)
 	monitorAddFlags(monitorsUpdateCmd, &monitorFlags, false)
@@ -645,11 +780,14 @@ func init() {
 	uf.BoolVar(&monitorDisable, "disable", false, "stop checking the monitor")
 	monitorsDeleteCmd.Flags().BoolVarP(&monitorYes, "yes", "y", false, "do not ask for confirmation")
 	monitorsChangesCmd.Flags().IntVar(&monitorChangesLimit, "limit", 20, "changes to show, 1 to 100")
+	monitorsLatestCmd.Flags().BoolVar(&monitorUnreviewed, "unreviewed", false, "only changes not yet marked reviewed")
+	monitorsReviewCmd.Flags().BoolVar(&monitorUndo, "undo", false, "clear the reviewed mark instead of setting it")
 	pf := monitorsPagesCmd.Flags()
 	pf.IntVar(&monitorPagesLimit, "limit", 100, "pages to show, 1 to 500")
 	pf.StringVar(&monitorPagesCursor, "cursor", "", "the cursor printed for the previous page")
 
 	monitorsCmd.AddCommand(monitorsCreateCmd, monitorsListCmd, monitorsGetCmd, monitorsUpdateCmd,
-		monitorsDeleteCmd, monitorsCheckCmd, monitorsChangesCmd, monitorsPagesCmd)
+		monitorsDeleteCmd, monitorsCheckCmd, monitorsChangesCmd, monitorsPagesCmd,
+		monitorsLatestCmd, monitorsReviewCmd)
 	rootCmd.AddCommand(monitorsCmd)
 }
