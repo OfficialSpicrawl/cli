@@ -5468,6 +5468,54 @@ components:
           type: [string, 'null']
           format: date-time
           description: When the `monitor.changed` delivery was queued. Null when the monitor had no enabled endpoint subscribed to it.
+        reviewed_at:
+          type: [string, 'null']
+          format: date-time
+          description: When someone in the workspace marked the change reviewed. Null when it is not reviewed. Set with `POST /v1/monitors/{monitorID}/changes/{eventID}/review`.
+    MonitorLatestChange:
+      type: object
+      description: The latest confirmed change of one monitor.
+      required:
+      - monitor_id
+      - event_id
+      - detected_at
+      - reviewed_at
+      properties:
+        monitor_id:
+          type: string
+        event_id:
+          type: string
+        detected_at:
+          type: string
+          format: date-time
+        reviewed_at:
+          type: [string, 'null']
+          format: date-time
+          description: When the change was marked reviewed. Null when it is not reviewed.
+    MonitorLatestChangeList:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MonitorLatestChange'
+    MonitorReview:
+      type: object
+      required:
+      - monitor_id
+      - event_id
+      - reviewed_at
+      properties:
+        monitor_id:
+          type: string
+        event_id:
+          type: string
+        reviewed_at:
+          type: [string, 'null']
+          format: date-time
+          description: Null after a DELETE. A repeated POST keeps the first review time.
     MonitorChangeList:
       type: object
       required:
@@ -8120,6 +8168,125 @@ paths:
                 $ref: '#/components/schemas/Problem'
         '409':
           $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v1/monitors/latest-changes:
+    get:
+      tags:
+      - Monitors
+      operationId: monitorsLatestChanges
+      summary: List each monitor's latest change
+      description: |
+        One row per monitor that has a confirmed change: its latest event id, when it was detected and when it was
+        reviewed. Spends no credits. Scope `monitors` (or `read`).
+      security:
+      - bearerAuth: []
+      x-spicrawl-scope: monitors
+      parameters:
+      - name: reviewed
+        in: query
+        required: false
+        description: '`false` keeps only changes that are not reviewed, `true` only reviewed ones. Absent returns all. Any other value is a 400.'
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+      responses:
+        '200':
+          description: The latest change of each changed monitor.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitorLatestChangeList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v1/monitors/{monitorID}/changes/{eventID}/review:
+    parameters:
+    - name: monitorID
+      in: path
+      required: true
+      description: The monitor `id`. An id of another organization answers 404.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+    - name: eventID
+      in: path
+      required: true
+      description: The change `id` from `GET /v1/monitors/{monitorID}/changes`. An event of another monitor answers 404.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+    post:
+      tags:
+      - Monitors
+      operationId: monitorsReviewChange
+      summary: Mark a change reviewed
+      description: |
+        Marks the change reviewed for the whole workspace. Repeating the call keeps the first `reviewed_at`.
+        Spends no credits. Scope `monitors`.
+      security:
+      - bearerAuth: []
+      x-spicrawl-scope: monitors
+      responses:
+        '200':
+          description: The change's review state.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitorReview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+      - Monitors
+      operationId: monitorsUnreviewChange
+      summary: Clear a change's reviewed mark
+      description: |
+        Clears the mark, so `reviewed_at` is null. Repeating the call changes nothing. Spends no credits. Scope `monitors`.
+      security:
+      - bearerAuth: []
+      x-spicrawl-scope: monitors
+      responses:
+        '200':
+          description: The change's review state.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitorReview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/ServerError'
   /v1/monitors/{monitorID}:

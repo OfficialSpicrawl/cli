@@ -197,7 +197,7 @@ The key is passed as an argument, so other users on the machine can see it in th
 | `spicrawl usage` | Billed usage over a time window; `usage summary`, `usage reconciliation` |
 | `spicrawl partner` | Partner accounts: `summary`, `balance`, `usage`, `users` (`create`, `list`, `get`, `rename`, `suspend`, `reactivate`, `tier`, `usage`, `give`), `tiers` (`list`, `create`, `update`, `default`, `delete`). Needs a partner key |
 | `spicrawl webhooks` | Webhook endpoints for batch and monitor events: `create`, `list`, `get`, `update`, `delete`, `test`, `rotate-secret`, `deliveries` |
-| `spicrawl monitors` | Watch a page, or a whole site, for changes: `create`, `list`, `get`, `update`, `delete`, `check`, `changes`, `pages` |
+| `spicrawl monitors` | Watch a page, or a whole site, for changes: `create`, `list`, `get`, `update`, `delete`, `check`, `changes`, `pages`, `latest`, `review` |
 | `spicrawl feedback <request-id>` | Report how a request went: `--up` or `--down` (the default), `--kind`, `--impact`, `--intent`, `-m`. A thumbs-down on a charged request refunds its credits |
 | `spicrawl status` | Check the API is reachable, ready and accepts your key, and that detected agent clients have the MCP server; prints a repair command for each failed check |
 | `spicrawl docs` | Print a Spicrawl docs page as Markdown (`--list` for the index); no API key needed |
@@ -391,6 +391,8 @@ spicrawl monitors create https://example.com/pricing --selector '.plan-price' --
 spicrawl monitors create https://example.com --site --max-pages 200 --include '/blog/*' --every 1d --max-credits-per-run 300
 spicrawl monitors changes <id> --limit 5
 spicrawl monitors pages <id>
+spicrawl monitors latest --unreviewed   # changes nobody has marked reviewed
+spicrawl monitors review <id>           # mark a monitor's latest change reviewed (--undo clears it)
 ```
 
 `--every` takes seconds, or `30m`, `1h` or `1d`. A monitor's first check records a baseline and sends no event. `monitors check <id>` runs one check now. A monitor disables itself after repeated failures or when it runs out of credits; `monitors update <id> --enable` turns it back on.

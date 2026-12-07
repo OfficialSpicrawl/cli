@@ -1,0 +1,22 @@
+{
+  "data": [
+    {
+      "monitor_id": "0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d71",
+      "event_id": "0190f600-0000-7000-8000-00000000000a",
+      "detected_at": "<TIMESTAMP>",
+      "reviewed_at": null
+    },
+    {
+      "monitor_id": "0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d70",
+      "event_id": "0190f600-0000-7000-8000-000000000001",
+      "detected_at": "<TIMESTAMP>",
+      "reviewed_at": null
+    },
+    {
+      "monitor_id": "0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d72",
+      "event_id": "0190f600-0000-7000-8000-00000000000c",
+      "detected_at": "<TIMESTAMP>",
+      "reviewed_at": "<TIMESTAMP>"
+    }
+  ]
+}
