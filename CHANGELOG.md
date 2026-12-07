@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 — 2026-12-07: Monitor review
 
 - **Added:** `spicrawl monitors review <monitor-id> [event-id]` marks a change as reviewed (the monitor's latest change when no event id is given), and `--undo` clears the mark. `spicrawl monitors latest [--unreviewed]` lists each monitor's latest change with its event id, detection time and review time. Reviewed state is shared by everyone in the workspace; neither command spends credits.
 - **Changed:** `spicrawl monitors changes` shows a REVIEWED column.
