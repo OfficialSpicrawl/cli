@@ -50,7 +50,7 @@ The result is one JSON object with the page under `content`:
 - **Batch jobs of up to 10,000 URLs.** `spicrawl batch submit` sends up to 10,000 URLs and 1 MiB per request as one server-side job, runs up to 50 items at once (server default 10) and tries each item up to 10 times (default 3).
 - **Parallel scrapes from stdin.** `spicrawl scrape -` reads one URL per line and runs 4 requests at once by default (`--concurrency`), with every scrape flag available.
 - **Structured data without a model.** `--extract` (CSS selectors), `--autoparse` (JSON-LD, OpenGraph) and `--links`.
-- **Whole-site crawls.** `spicrawl crawl start <url> --limit N` reads every page of a site; `--links` returns each page's links, `--ai` or `--ai-schema` extracts JSON from every page (+4 credits a page) and `--format json` returns the JSON envelope. `spicrawl map <url>` lists a site's URLs.
+- **Whole-site crawls.** `spicrawl crawl start <url> --limit N` reads every page of a site; each page comes back with its `title`, `description`, `lang` and `canonical` in `metadata`; `--links` returns each page's links and `--format json` returns the JSON envelope. `spicrawl map <url>` lists a site's URLs.
 - **One-command agent setup.** `spicrawl init` configures 4 clients (Claude Code, Cursor, VS Code and Codex) for the hosted MCP server and installs the agent skill.
 - **14 stable exit codes (0 to 12, and 130).** Each maps to an error class an agent can branch on; codes are never renumbered, only added.
 - **Offline request schemas.** `spicrawl schema` prints 4 JSON Schemas (`scrape`, `batch`, `batch-item`, `session`) from inside the binary.
@@ -317,7 +317,7 @@ spicrawl map https://docs.example.com --include '/docs/*' --exclude '/docs/old/*
 spicrawl batch submit urls.txt --format markdown --wait
 ```
 
-`spicrawl crawl` fetches the pages too, in the background. `--limit` is required, and each page is billed as the scrape it is (1 credit, 3 with `--render`); `--max-credits` is a hard cap. Content stays readable for 72 hours after the crawl finishes, and `robots.txt` is always honoured. Two crawls can run at once; a third is refused with a 409.
+`spicrawl crawl` fetches the pages too, in the background. `--limit` is required, and each page is billed as the scrape it is (1 credit, 3 with `--render`); `--max-credits` is a hard cap. Every page carries its `metadata` (`title`, `description`, `lang`, `canonical`). Content stays readable for 72 hours after the crawl finishes, and `robots.txt` is always honoured. Two crawls can run at once; a third is refused with a 409.
 
 ```sh
 id=$(spicrawl crawl start https://docs.example.com --limit 200 --include '/docs/*' --json | jq -r .id)

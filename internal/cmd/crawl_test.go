@@ -131,9 +131,7 @@ func TestCrawlStartLinksAndExtract(t *testing.T) {
 		args []string
 		want string
 	}{
-		"links":  {[]string{"--links", "--format", "json"}, `{"links":true,"response_format":"json"}`},
-		"prompt": {[]string{"--ai", "the title"}, `{"ai_extract":{"prompt":"the title"}}`},
-		"schema": {[]string{"--ai-schema", `{"type":"object"}`}, `{"ai_extract":{"schema":{"type":"object"}}}`},
+		"links": {[]string{"--links", "--format", "json"}, `{"links":true,"response_format":"json"}`},
 	} {
 		b, _ := json.Marshal(opts(c.args...))
 		if string(b) != c.want {
@@ -142,11 +140,13 @@ func TestCrawlStartLinksAndExtract(t *testing.T) {
 	}
 }
 
-func TestCrawlStartAIFlagsAreExclusive(t *testing.T) {
+func TestCrawlStartHasNoAIFlags(t *testing.T) {
 	base, reqs := crFake(t, map[string]pgReply{"POST /v1/crawl": {202, crCreated}})
-	_, _, code := crRun(t, base, "crawl", "start", "https://docs.example.com", "--limit", "5", "--ai", "x", "--ai-schema", "{}")
-	if code == 0 || len(recordedSoFar(reqs)) != 0 {
-		t.Fatalf("want a usage error and no request, got exit %d with %d requests", code, len(recordedSoFar(reqs)))
+	for _, fl := range []string{"--ai", "--ai-schema"} {
+		_, _, code := crRun(t, base, "crawl", "start", "https://docs.example.com", "--limit", "5", fl, "x")
+		if code == 0 || len(recordedSoFar(reqs)) != 0 {
+			t.Fatalf("%s: want a usage error and no request, got exit %d with %d requests", fl, code, len(recordedSoFar(reqs)))
+		}
 	}
 }
 

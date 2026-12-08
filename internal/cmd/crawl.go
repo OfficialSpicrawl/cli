@@ -180,8 +180,6 @@ var (
 	crawlStartFormat      string
 	crawlStartMain        bool
 	crawlStartLinks       bool
-	crawlStartAI          string
-	crawlStartAISchema    string
 	crawlStartRender      bool
 	crawlStartMode        string
 	crawlStartWaitFor     string
@@ -197,14 +195,12 @@ var crawlStartCmd = &cobra.Command{
 	Long: `Start a crawl and print its id and credit estimate. --limit, the most pages to
 discover, is required and capped by your plan (100 on Free, 1,000 on Starter,
 10,000 on Pro and Enterprise). The estimate is --limit times the price of one
-page (1 credit, 3 with --render, plus 4 with --ai or --ai-schema): an upper bound, not a charge. --max-credits
+page (1 credit, 3 with --render): an upper bound, not a charge. --max-credits
 is a hard cap: the crawl stops when the next page would pass it.
 
 Two crawls can run at once; a third is refused with a 409.
 
---links adds each page's absolute links as "links". --ai or --ai-schema
-(one of them, as on "spicrawl scrape") runs ai_extract on every page and adds
-the result as "data"; it costs 4 credits more a page. --format, --main-content, --render, --mode, --wait-for and
+--links adds each page's absolute links as "links". --format, --main-content, --render, --mode, --wait-for and
 --wait-for-timeout are how each page is fetched, as on "spicrawl scrape".
 --wait polls until the crawl finishes and prints it (exit 11 if --max-wait
 elapses first, exit 4 if it failed or was cancelled); resume with
@@ -212,8 +208,8 @@ elapses first, exit 4 if it failed or was cancelled); resume with
 	Example: `  spicrawl crawl start https://docs.example.com --limit 200 --max-depth 3 --include '/docs/*'
   spicrawl crawl start https://example.com --limit 50 --render --max-credits 200 --wait --max-wait 20m
 
-  spicrawl crawl start https://example.com/blog --limit 30 --ai "title, author and date of the post" --wait
-  spicrawl crawl start https://example.com --limit 30 --links --ai-schema @product.json
+  spicrawl crawl start https://example.com/blog --limit 30 --format json --wait
+  spicrawl crawl start https://example.com --limit 30 --links
 
   # Capture the id for later
   id=$(spicrawl crawl start https://example.com --limit 100 --json | jq -r .id)`,
@@ -260,20 +256,6 @@ elapses first, exit 4 if it failed or was cancelled); resume with
 		}
 		if f.Changed("links") {
 			opts["links"] = crawlStartLinks
-		}
-		// Same names as "spicrawl scrape": the prompt and the schema are alternatives.
-		if crawlStartAI != "" && crawlStartAISchema != "" {
-			return Usagef("--ai and --ai-schema are mutually exclusive: the API takes a prompt or a schema, not both")
-		}
-		if crawlStartAI != "" {
-			opts["ai_extract"] = map[string]any{"prompt": crawlStartAI}
-		}
-		if crawlStartAISchema != "" {
-			var schema map[string]any
-			if err := decodeJSONArg("--ai-schema", crawlStartAISchema, &schema); err != nil {
-				return err
-			}
-			opts["ai_extract"] = map[string]any{"schema": schema}
 		}
 		if len(opts) > 0 {
 			body["scrape_options"] = opts
@@ -364,8 +346,8 @@ has a status (queued, fetching, done, failed, duplicate, skipped_robots,
 over_budget, cancelled) and, only when done, its content in the crawl's
 format, kept for 72 hours after the crawl finishes.
 
-A done page also has links when the crawl was started with --links, and data
-when it was started with --ai or --ai-schema.
+Every page has its metadata (title, description, lang and canonical), and a
+done page also has links when the crawl was started with --links.
 
 JSON mode prints the API's page unchanged ({data, next_cursor}); human mode
 prints a table without content. --all follows next_cursor to the end and, in
@@ -708,8 +690,6 @@ func init() {
 	s.StringVar(&crawlStartFormat, "format", "", "page format: markdown (default), html, text or json")
 	s.BoolVar(&crawlStartMain, "main-content", false, "keep only the main article of each page")
 	s.BoolVar(&crawlStartLinks, "links", false, "return each page's links (absolute URLs) as links on the page")
-	s.StringVar(&crawlStartAI, "ai", "", "ai_extract prompt run on every page; the answer is data on the page (+4 credits a page)")
-	s.StringVar(&crawlStartAISchema, "ai-schema", "", "ai_extract JSON Schema, as JSON or @file (instead of --ai; +4 credits a page)")
 	s.BoolVar(&crawlStartRender, "render", false, "render each page in a browser (3 credits a page instead of 1)")
 	s.StringVar(&crawlStartMode, "mode", "", "auto: escalate through tiers until one succeeds")
 	s.StringVar(&crawlStartWaitFor, "wait-for", "", "CSS selector to wait for on each page")
