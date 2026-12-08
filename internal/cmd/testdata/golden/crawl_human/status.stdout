@@ -1,0 +1,7 @@
+id           0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d70
+status       running
+url          https://docs.example.com/
+pages        120 discovered  38 done  80 queued  1 failed  1 duplicate
+skipped      0 robots  14 out of scope  0 over budget  0 cancelled
+credits      39 used
+created      <TIMESTAMP>

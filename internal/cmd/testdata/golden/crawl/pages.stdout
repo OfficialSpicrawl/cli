@@ -1,0 +1,26 @@
+{
+  "data": [
+    {
+      "url": "https://docs.example.com/docs/intro",
+      "depth": 1,
+      "status": "done",
+      "reason": null,
+      "target_status": 200,
+      "credits": 1,
+      "content": "# Intro\n",
+      "metadata": {},
+      "finished_at": "<TIMESTAMP>"
+    },
+    {
+      "url": "https://docs.example.com/docs/gone",
+      "depth": 2,
+      "status": "failed",
+      "reason": "target returned 404",
+      "target_status": 404,
+      "credits": 1,
+      "metadata": {},
+      "finished_at": "<TIMESTAMP>"
+    }
+  ],
+  "next_cursor": "eyJpZCI6MTAwfQ"
+}

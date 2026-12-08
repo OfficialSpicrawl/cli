@@ -1,0 +1,4 @@
+{
+  "error": "--limit is required: the most pages to discover (at least 1, at most your plan's maximum)",
+  "exit_code": 2
+}

@@ -180,6 +180,17 @@ spicrawl batch cancel <id> [--yes]                           --yes required with
 spicrawl batch retry|close <id>
 spicrawl batch append <id> <file|->
 
+spicrawl map <url> [--limit N] [--include P ...] [--exclude P ...] [--sitemap include|skip|only] [--subdomains] [--render]
+                                                POST /v1/map; URLs one per line even when piped (the list is the data, like `docs`),
+                                                only --json prints the API's answer; truncated/incomplete notes go to stderr
+spicrawl crawl start <url> --limit N [--max-depth N] [--include P ...] [--exclude P ...] [--subdomains] [--sitemap S]
+                     [--ignore-query] [--max-credits N] [--format F] [--main-content] [--render] [--mode M]
+                     [--wait-for SEL] [--wait-for-timeout MS] [--wait] [--poll 5s] [--max-wait 30m]
+spicrawl crawl status <id> [--wait] [--poll 5s] [--max-wait 30m]   exit 11 when it gives up, 4 if failed/cancelled
+spicrawl crawl pages <id> [--status S] [--limit N] [--cursor C] [--all]   --all merges the pages in --json
+spicrawl crawl cancel <id> [--yes]               --yes required without a TTY
+spicrawl crawl list                              the 20 most recent, no pagination
+
 spicrawl sessions create [--engine fetch|js|browser] [--ttl S] [--country CC] [--rotate-ip] [--sticky-key K]
 spicrawl sessions list | get <id> | context <id> | release <id> | delete <id> [--yes]
 

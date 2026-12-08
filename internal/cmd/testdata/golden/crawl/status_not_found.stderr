@@ -1,0 +1,10 @@
+{
+  "type": "https://docs.spicrawl.com/errors",
+  "title": "test problem",
+  "status": 404,
+  "code": "ERR::REQUEST::NOT_FOUND",
+  "retryable": false,
+  "doc_url": "https://docs.spicrawl.com/errors",
+  "target_status": null,
+  "request_id": ""
+}

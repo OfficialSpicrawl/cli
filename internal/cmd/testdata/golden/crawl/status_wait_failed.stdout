@@ -1,0 +1,21 @@
+{
+  "id": "0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d71",
+  "status": "failed",
+  "url": "https://example.com/",
+  "created_at": "<TIMESTAMP>",
+  "finished_at": "<TIMESTAMP>",
+  "counts": {
+    "discovered": 1,
+    "queued": 0,
+    "done": 0,
+    "failed": 0,
+    "duplicate": 0,
+    "skipped_robots": 0,
+    "out_of_scope": 0,
+    "over_budget": 0,
+    "cancelled": 0
+  },
+  "truncated": false,
+  "credits_used": 1,
+  "error": "robots.txt unreachable"
+}

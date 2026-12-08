@@ -1,0 +1,3 @@
+STATUS                        HTTP  DEPTH  CREDITS  URL
+done                          200   1      1        https://docs.example.com/docs/intro
+failed (target returned 404)  404   2      1        https://docs.example.com/docs/gone

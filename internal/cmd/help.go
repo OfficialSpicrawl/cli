@@ -60,7 +60,7 @@ var helpGroups = []struct {
 	title string
 	names []string
 }{
-	{"Extract data", []string{"scrape", "brand", "jobs", "batch", "sessions", "browser"}},
+	{"Extract data", []string{"scrape", "brand", "jobs", "batch", "map", "crawl", "sessions", "browser"}},
 	{"Set up", []string{"login", "logout", "auth", "init", "mcp", "skill", "config"}},
 	{"Monitor", []string{"status", "logs", "usage", "monitors", "webhooks"}},
 	{"Partner accounts", []string{"partner"}},

@@ -1,0 +1,18 @@
+{
+  "url": "https://docs.example.com/",
+  "links": [
+    {
+      "url": "https://docs.example.com/",
+      "source": "links"
+    },
+    {
+      "url": "https://docs.example.com/docs/intro",
+      "lastmod": "2026-11-01",
+      "source": "sitemap"
+    }
+  ],
+  "total": 2,
+  "truncated": true,
+  "complete": false,
+  "credits_charged": 3
+}

@@ -27,9 +27,9 @@ func apiCall(cmd *cobra.Command, method, path string, q url.Values, body any) (*
 
 var webhooksCmd = &cobra.Command{
 	Use:   "webhooks",
-	Short: "Webhook endpoints: where Spicrawl posts batch and monitor events",
+	Short: "Webhook endpoints: where Spicrawl posts batch, monitor and crawl events",
 	Long: `A webhook endpoint is an HTTPS URL that receives events: batch.completed, batch.failed,
-monitor.changed and monitor.failed. Every delivery is signed with the endpoint's
+monitor.changed, monitor.failed, crawl.completed and crawl.failed. Every delivery is signed with the endpoint's
 secret. "create" and "rotate-secret" print the secret once; store it then.
 
 "test" sends a ping to check the endpoint is reachable, and "deliveries" shows
@@ -383,7 +383,7 @@ delivered, failed (it will be retried) or dead (the retries ran out).`,
 func init() {
 	cf := webhooksCreateCmd.Flags()
 	cf.StringVar(&webhookName, "name", "", "a label for the endpoint (up to 100 characters)")
-	cf.StringSliceVar(&webhookEvents, "events", nil, "events to receive: batch.completed, batch.failed, monitor.changed, monitor.failed")
+	cf.StringSliceVar(&webhookEvents, "events", nil, "events to receive: batch.completed, batch.failed, monitor.changed, monitor.failed, crawl.completed, crawl.failed")
 	cf.StringVar(&webhookFormat, "format", "", "body shape: json (default), slack or discord")
 
 	uf := webhooksUpdateCmd.Flags()

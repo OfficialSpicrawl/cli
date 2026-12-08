@@ -50,6 +50,7 @@ The result is one JSON object with the page under `content`:
 - **Batch jobs of up to 10,000 URLs.** `spicrawl batch submit` sends up to 10,000 URLs and 1 MiB per request as one server-side job, runs up to 50 items at once (server default 10) and tries each item up to 10 times (default 3).
 - **Parallel scrapes from stdin.** `spicrawl scrape -` reads one URL per line and runs 4 requests at once by default (`--concurrency`), with every scrape flag available.
 - **Structured data without a model.** `--extract` (CSS selectors), `--autoparse` (JSON-LD, OpenGraph) and `--links`.
+- **Whole-site crawls.** `spicrawl crawl start <url> --limit N` reads every page of a site; `--links` returns each page's links, `--ai` or `--ai-schema` extracts JSON from every page (+4 credits a page) and `--format json` returns the JSON envelope. `spicrawl map <url>` lists a site's URLs.
 - **One-command agent setup.** `spicrawl init` configures 4 clients (Claude Code, Cursor, VS Code and Codex) for the hosted MCP server and installs the agent skill.
 - **14 stable exit codes (0 to 12, and 130).** Each maps to an error class an agent can branch on; codes are never renumbered, only added.
 - **Offline request schemas.** `spicrawl schema` prints 4 JSON Schemas (`scrape`, `batch`, `batch-item`, `session`) from inside the binary.
@@ -184,6 +185,8 @@ The key is passed as an argument, so other users on the machine can see it in th
 | `spicrawl brand` | A site's brand from one rendered page: name, tagline, logos, icons, colours, fonts, images, videos and socials |
 | `spicrawl jobs` | Search an index of open job postings: `jobs search` |
 | `spicrawl batch` | Run up to 10,000 URLs as one server-side job: `submit`, `wait`, `watch`, `get`, `list`, `results`, `content`, `retry`, `cancel`, `append`, `close` |
+| `spicrawl map <url>` | List a site's URLs, one per line, without fetching them |
+| `spicrawl crawl` | Crawl a whole site and read every page: `start`, `status`, `pages`, `cancel`, `list` |
 | `spicrawl sessions` | Keep one rendering tier and cookie jar across scrapes: `create`, `list`, `get`, `context`, `release`, `delete` |
 | `spicrawl browser` | Cloud browser over a DevTools Protocol (CDP) WebSocket (`browser url`). Coming soon |
 | `spicrawl init` | Set up AI agent clients: MCP server config and the agent skill |
@@ -196,7 +199,7 @@ The key is passed as an argument, so other users on the machine can see it in th
 | `spicrawl logs` | Recent API requests, newest first; `logs get <request-id>` for one; `logs --watch` for a live view |
 | `spicrawl usage` | Billed usage over a time window; `usage summary`, `usage reconciliation` |
 | `spicrawl partner` | Partner accounts: `summary`, `balance`, `usage`, `users` (`create`, `list`, `get`, `rename`, `suspend`, `reactivate`, `tier`, `usage`, `give`), `tiers` (`list`, `create`, `update`, `default`, `delete`). Needs a partner key |
-| `spicrawl webhooks` | Webhook endpoints for batch and monitor events: `create`, `list`, `get`, `update`, `delete`, `test`, `rotate-secret`, `deliveries` |
+| `spicrawl webhooks` | Webhook endpoints for batch, monitor and crawl events: `create`, `list`, `get`, `update`, `delete`, `test`, `rotate-secret`, `deliveries` |
 | `spicrawl monitors` | Watch a page, or a whole site, for changes: `create`, `list`, `get`, `update`, `delete`, `check`, `changes`, `pages`, `latest`, `review` |
 | `spicrawl feedback <request-id>` | Report how a request went: `--up` or `--down` (the default), `--kind`, `--impact`, `--intent`, `-m`. A thumbs-down on a charged request refunds its credits |
 | `spicrawl status` | Check the API is reachable, ready and accepts your key, and that detected agent clients have the MCP server; prints a repair command for each failed check |
@@ -304,6 +307,27 @@ spicrawl batch retry "$id"                  # re-run the failed items
 ```
 
 Each batch item is one fetch or render, returned as `html` (the default), `markdown` or `text` with `--format`. Batch has no JSON envelope; `spicrawl scrape --format json` returns it. Screenshots, extraction (`--extract`, `--links`), actions, sessions, cache controls and PDF output are refused with a 400 at submit, before anything is queued or charged; use `spicrawl scrape - --concurrency 8 < urls.txt` for those. `batch wait` and `batch submit --wait` print the final job either way, and exit 4 when it ended `failed` or `cancelled`, so a script can tell it from `completed`; partial results stay readable with `batch results`. Results stay readable until the job's `results_expire_at` (72 hours after submission by default). More in the [batch guide](https://docs.spicrawl.com/cli/batch).
+
+### How to map and crawl a whole site
+
+`spicrawl map` lists a site's URLs from its sitemaps and the links on the start page. They are printed one per line, also when piped, so the list feeds `batch` or `xargs`; `--json` prints the API's answer (with each URL's `source` and `lastmod`). Whether the list was cut at `--limit` or a sitemap could not be read is said on stderr.
+
+```sh
+spicrawl map https://docs.example.com --include '/docs/*' --exclude '/docs/old/*' --limit 500 > urls.txt
+spicrawl batch submit urls.txt --format markdown --wait
+```
+
+`spicrawl crawl` fetches the pages too, in the background. `--limit` is required, and each page is billed as the scrape it is (1 credit, 3 with `--render`); `--max-credits` is a hard cap. Content stays readable for 72 hours after the crawl finishes, and `robots.txt` is always honoured. Two crawls can run at once; a third is refused with a 409.
+
+```sh
+id=$(spicrawl crawl start https://docs.example.com --limit 200 --include '/docs/*' --json | jq -r .id)
+spicrawl crawl status "$id" --wait --max-wait 20m      # exits 11 if still running, 4 if it failed or was cancelled
+spicrawl crawl pages "$id" --status done --all --json | jq -r '.data[] | .url, .content'
+spicrawl crawl list                                    # your 20 most recent crawls
+spicrawl crawl cancel "$id" --yes                      # queued pages are not billed
+```
+
+`crawl start --wait` starts and follows in one command. `crawl pages` reads a page of 50 (`--limit`, up to 200) and prints its `next_cursor` on stderr; pass it as `--cursor`, or add `--all` to read to the end (with `--json` one merged answer). The terminal table leaves out the content: read it from `--json`. More in the [map and crawl guide](https://docs.spicrawl.com/guides/crawl).
 
 ### How to keep cookies and logins across scrapes
 
