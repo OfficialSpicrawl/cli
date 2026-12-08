@@ -131,6 +131,10 @@ func waitLabel(method, path string) string {
 		return "Fetching sessions"
 	case strings.HasPrefix(path, "/v1/batch"):
 		return "Contacting the batch API"
+	case strings.HasPrefix(path, "/v1/map"):
+		return "Mapping the site"
+	case strings.HasPrefix(path, "/v1/crawl"):
+		return "Contacting the crawl API"
 	case strings.HasPrefix(path, "/v1/browser"):
 		return "Requesting a browser URL"
 	case strings.HasPrefix(path, "/v1/workers"):

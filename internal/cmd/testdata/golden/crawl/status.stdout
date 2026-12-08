@@ -1,0 +1,21 @@
+{
+  "id": "0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d70",
+  "status": "running",
+  "url": "https://docs.example.com/",
+  "created_at": "<TIMESTAMP>",
+  "finished_at": null,
+  "counts": {
+    "discovered": 120,
+    "queued": 80,
+    "done": 38,
+    "failed": 1,
+    "duplicate": 1,
+    "skipped_robots": 0,
+    "out_of_scope": 14,
+    "over_budget": 0,
+    "cancelled": 0
+  },
+  "truncated": false,
+  "credits_used": 39,
+  "error": null
+}

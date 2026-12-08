@@ -130,16 +130,20 @@ func batchNewProgress(p *output.Printer, id string) *batchProgress {
 }
 
 func (b *batchProgress) update(j batchJob) {
+	b.show(int(j.Progress.Completed), int(j.Progress.Total), fmt.Sprintf("batch %s: %s %d/%d (%.1f%%)  succeeded %d  failed %d",
+		j.ID, j.Status, j.Progress.Completed, j.Progress.Total, j.Progress.PercentComplete,
+		j.Progress.Succeeded, j.Progress.Failed))
+}
+
+// show draws one progress step: the spinner's bar when live, else line.
+func (b *batchProgress) show(done, total int, line string) {
 	if b.spin != nil {
-		b.spin.Progress(int(j.Progress.Completed), int(j.Progress.Total))
+		b.spin.Progress(done, total)
 		return
 	}
 	if !b.enabled {
 		return
 	}
-	line := fmt.Sprintf("batch %s: %s %d/%d (%.1f%%)  succeeded %d  failed %d",
-		j.ID, j.Status, j.Progress.Completed, j.Progress.Total, j.Progress.PercentComplete,
-		j.Progress.Succeeded, j.Progress.Failed)
 	if line == b.last {
 		return
 	}

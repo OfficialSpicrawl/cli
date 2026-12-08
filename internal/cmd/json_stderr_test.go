@@ -25,6 +25,7 @@ var jsonStderrKnownGaps = map[string]string{}
 // leave it on purpose, so stderr is prose for a person.
 var jsonStderrHumanByDesign = map[string]string{
 	"browser/url_quiet_prints_bare_url": "browser url -q prints the bare URL even when piped (only --json overrides)",
+	"map/lines":                         "map prints bare URLs even when piped (only --json overrides), so its truncated and incomplete notes are prose on stderr",
 }
 
 // jsonStderrProblem reports why stderr is not "empty or exactly one JSON object".

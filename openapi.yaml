@@ -48,8 +48,10 @@ tags:
 - name: Browser
   description: Drive a hosted browser over a DevTools Protocol (CDP) WebSocket.
 - name: Webhooks
-  description: Register HTTPS endpoints that receive signed `batch.completed`, `batch.failed`, `monitor.changed`
-    and `monitor.failed` notifications. Requires the `webhooks` scope; GET routes also accept `read`.
+  description: Register HTTPS endpoints that receive signed `batch.completed`, `batch.failed`, `monitor.changed`,
+    `monitor.failed`, `crawl.completed` and `crawl.failed` notifications. Requires the `webhooks` scope; GET routes also accept `read`.
+- name: Crawl
+  description: List a site's URLs with `/v1/map`, or crawl it and read every page with `/v1/crawl`. Each page is billed as the scrape it is. `/v1/map` needs the `scrape` scope; `/v1/crawl` writes (start, cancel) need `batch`; its reads (list, status, pages) take `batch` or `read`.
 - name: Monitors
   description: Watch one page, or a whole site, for changes. Each check fetches the page through `/v1/scrape` rules and notifies a webhook endpoint when the watched content changes. Requires the `monitors` scope; GET routes also accept `read`.
 - name: Requests
@@ -4832,6 +4834,8 @@ components:
       - batch.failed
       - monitor.changed
       - monitor.failed
+      - crawl.completed
+      - crawl.failed
     WebhookFormat:
       type: string
       description: |
@@ -5291,6 +5295,399 @@ components:
           minimum: 1
           description: Site monitors only. Null removes the cap.
       additionalProperties: false
+    MapRequest:
+      type: object
+      description: Body of POST /v1/map. Unknown fields are a 400.
+      required:
+      - url
+      properties:
+        url:
+          type: string
+          format: uri
+          description: The site's start URL, `http` or `https`. Private and internal addresses are refused.
+          examples:
+          - https://docs.example.com
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          default: 1000
+          description: The most URLs to return.
+        include_paths:
+          type: array
+          items:
+            type: string
+          description: Path patterns a URL must match to be kept. `*` matches any characters. Empty keeps every path. The start URL is exempt.
+        exclude_paths:
+          type: array
+          items:
+            type: string
+          description: Path patterns that drop a URL, even when it matches `include_paths`.
+        sitemap:
+          type: string
+          enum:
+          - include
+          - skip
+          - only
+          default: include
+          description: '`include` reads sitemaps and the start page''s links. `skip` reads only the start page''s links. `only` reads only sitemaps.'
+        allow_subdomains:
+          type: boolean
+          default: false
+          description: Also keep URLs on subdomains of the start host.
+        js_render:
+          type: boolean
+          default: false
+          description: Render the start page in a browser before reading its links. Billed as `js_render` on `/v1/scrape`.
+      additionalProperties: false
+    MapLink:
+      type: object
+      required:
+      - url
+      - source
+      properties:
+        url:
+          type: string
+          format: uri
+        lastmod:
+          type: string
+          description: The sitemap's `lastmod` for this URL, when it has one.
+          examples:
+          - '2026-11-01'
+        source:
+          type: string
+          enum:
+          - sitemap
+          - links
+          description: Where the URL was found.
+    MapResponse:
+      type: object
+      required:
+      - url
+      - links
+      - total
+      - truncated
+      - complete
+      - credits_charged
+      properties:
+        url:
+          type: string
+          format: uri
+          description: The start URL, normalised.
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/MapLink'
+          description: The start URL first, then every URL that was kept.
+        total:
+          type: integer
+          description: The number of entries in `links`.
+        truncated:
+          type: boolean
+          description: More URLs matched than `limit` allows.
+        complete:
+          type: boolean
+          description: 'True when every sitemap was read, even though the start page''s links are read too. False when a sitemap could not be read, or with `sitemap: skip`.'
+        credits_charged:
+          type: integer
+          description: Credits the discovery fetches cost.
+      example:
+        url: https://docs.example.com/
+        links:
+        - url: https://docs.example.com/a
+          lastmod: '2026-11-01'
+          source: sitemap
+        total: 123
+        truncated: false
+        complete: true
+        credits_charged: 3
+    CrawlScrapeOptions:
+      type: object
+      description: The `/v1/scrape` fields a crawl passes to every page. Any other field is a 400 naming it.
+      properties:
+        response_format:
+          type: string
+          enum:
+          - markdown
+          - html
+          - text
+          default: markdown
+        main_content_only:
+          type: boolean
+        js_render:
+          type: boolean
+          default: false
+          description: Render each page in a browser. Each page costs 3 credits instead of 1.
+        mode:
+          type: string
+          description: Same as `mode` on `/v1/scrape`.
+        country:
+          type: string
+          description: Exit country for the page fetch. Sent as `proxy_country` on `/v1/scrape`.
+        wait_for:
+          type: string
+          description: Same as `wait_for` on `/v1/scrape`.
+        timeout:
+          type: integer
+          minimum: 0
+          description: Sent as `wait_for_timeout` on `/v1/scrape`, so it limits the `wait_for` wait. It is not a limit on the whole fetch.
+      additionalProperties: false
+    CrawlCreate:
+      type: object
+      description: Body of POST /v1/crawl. Unknown fields are a 400.
+      required:
+      - url
+      - limit
+      properties:
+        url:
+          type: string
+          format: uri
+          description: The start URL, `http` or `https`. Private and internal addresses are refused.
+        limit:
+          type: integer
+          minimum: 1
+          description: 'The most pages the crawl may discover. At most the plan maximum: 100 on Free, 1,000 on Starter, 10,000 on Pro and Enterprise.'
+        max_depth:
+          type: integer
+          minimum: 0
+          maximum: 10
+          default: 3
+          description: Link hops from the start URL. Sitemap URLs count as depth 1.
+        include_paths:
+          type: array
+          items:
+            type: string
+          description: Path patterns a page must match. Empty keeps every path. The start URL is exempt.
+        exclude_paths:
+          type: array
+          items:
+            type: string
+          description: Path patterns that drop a page, even when it matches `include_paths`.
+        allow_subdomains:
+          type: boolean
+          default: false
+          description: Also crawl subdomains of the start host.
+        sitemap:
+          type: string
+          enum:
+          - include
+          - skip
+          - only
+          default: include
+          description: '`include` seeds the crawl from sitemaps and follows links. `skip` ignores sitemaps. `only` crawls the sitemap URLs and follows no links.'
+        ignore_query_params:
+          type: boolean
+          default: false
+          description: Treat URLs that differ only in their query string as one page.
+        max_credits:
+          type: integer
+          minimum: 1
+          description: A hard cap on the credits the crawl may spend. Unset for no cap.
+        scrape_options:
+          $ref: '#/components/schemas/CrawlScrapeOptions'
+      additionalProperties: false
+    CrawlCreated:
+      type: object
+      required:
+      - id
+      - status
+      - url
+      - estimate_credits
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Use it in every `/v1/crawl/{crawlID}` path.
+        status:
+          type: string
+          examples:
+          - running
+        url:
+          type: string
+          format: uri
+        estimate_credits:
+          type: integer
+          description: '`limit` times the price of one page: 1 credit, or 3 with `js_render`. An upper bound, not a charge.'
+    CrawlStatus:
+      type: string
+      enum:
+      - running
+      - completed
+      - cancelled
+      - failed
+      description: '`failed` means no page succeeded and something went wrong: every fetched page failed, `robots.txt` could not be read, or credits ran out first. See `error`.'
+    CrawlCounts:
+      type: object
+      description: Pages by status. `discovered` is every stored page; `queued` includes pages being fetched. `out_of_scope` counts links that were skipped; they are never stored.
+      required:
+      - discovered
+      - queued
+      - done
+      - failed
+      - duplicate
+      - skipped_robots
+      - out_of_scope
+      - over_budget
+      - cancelled
+      properties:
+        discovered:
+          type: integer
+        queued:
+          type: integer
+        done:
+          type: integer
+        failed:
+          type: integer
+        duplicate:
+          type: integer
+        skipped_robots:
+          type: integer
+        out_of_scope:
+          type: integer
+        over_budget:
+          type: integer
+        cancelled:
+          type: integer
+    Crawl:
+      type: object
+      description: The crawl, identical in shape across get, list and cancel. It carries no page content.
+      required:
+      - id
+      - status
+      - url
+      - created_at
+      - counts
+      - truncated
+      - credits_used
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/CrawlStatus'
+        url:
+          type: string
+          format: uri
+        created_at:
+          type: string
+          format: date-time
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the crawl ended. Null while it runs.
+        counts:
+          $ref: '#/components/schemas/CrawlCounts'
+        truncated:
+          type: boolean
+          description: More pages were found than `limit` allows, so some were not stored.
+        credits_used:
+          type: integer
+          description: Credits spent on fetched pages so far.
+        error:
+          type:
+          - string
+          - 'null'
+          description: Why the crawl failed, for example `robots.txt unreachable`. Null otherwise.
+      example:
+        id: 0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d70
+        status: running
+        url: https://docs.example.com/
+        created_at: '2026-12-07T09:30:00Z'
+        finished_at: null
+        counts:
+          discovered: 120
+          queued: 80
+          done: 38
+          failed: 1
+          duplicate: 1
+          skipped_robots: 0
+          out_of_scope: 14
+          over_budget: 0
+          cancelled: 0
+        truncated: false
+        credits_used: 39
+        error: null
+    CrawlList:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Crawl'
+    CrawlPageStatus:
+      type: string
+      description: |
+        `queued` waits to be fetched, `fetching` is under way, `done` was fetched and has content, `failed` could
+        not be fetched, `duplicate` had the same content as a `done` page (it was fetched and billed, and its links
+        are not followed), `skipped_robots` is disallowed by `robots.txt`, `over_budget` was left when `max_credits`
+        was reached, `cancelled` was left queued at cancel (not billed). A `skipped_robots` page does not count toward the crawl `limit`.
+      enum:
+      - queued
+      - fetching
+      - done
+      - failed
+      - duplicate
+      - skipped_robots
+      - over_budget
+      - cancelled
+    CrawlPage:
+      type: object
+      required:
+      - url
+      - depth
+      - status
+      properties:
+        url:
+          type: string
+          format: uri
+        depth:
+          type: integer
+          description: Link hops from the start URL.
+        status:
+          $ref: '#/components/schemas/CrawlPageStatus'
+        reason:
+          type:
+          - string
+          - 'null'
+          description: Why the page is `failed` or skipped. Null otherwise.
+        target_status:
+          type:
+          - integer
+          - 'null'
+          description: The HTTP status the site answered with.
+        credits:
+          type: integer
+          description: Credits this page cost.
+        content:
+          type: string
+          description: The page in the crawl's `response_format`. Present only on `done` pages, and only for 72 hours.
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Page metadata, such as its title.
+        finished_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    CrawlPageList:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CrawlPage'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+          description: Pass it as `cursor` for the next page. Null on the last page.
     MonitorList:
       type: object
       required:
@@ -8038,6 +8435,331 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v1/map:
+    post:
+      tags:
+      - Crawl
+      operationId: mapCreate
+      summary: List the URLs of a site
+      description: |
+        Returns the URLs found on one site, without fetching their content. It reads the site's sitemaps and, by
+        default, the links on the start page, and answers synchronously. Use it to see what a site holds before you
+        crawl it, or to pick the pages to send to `/v1/batch`.
+
+        `links` holds the start URL first, then every URL that passed `include_paths`, `exclude_paths` and the host
+        rule (the exact host, or its subdomains with `allow_subdomains`). Each link carries its `source` (`sitemap`
+        or `links`) and, for sitemap entries, `lastmod`. `truncated` is true when more URLs matched than `limit`
+        allows. `complete` is true when every sitemap was read, even though the start page's links are read too. It is false when a sitemap could not be read, or with `sitemap: skip`.
+
+        Each fetch discovery makes (the start page and each sitemap file) is an ordinary scrape and bills itself.
+        `credits_charged`, and the `X-Credits-Charged` header, hold their sum. `robots.txt` is honoured.
+
+        A missing `url` is 400 `ERR::REQUEST::MISSING_PARAMETER`. A `url` that cannot be parsed, is not `http` or
+        `https`, or has no host is 400 `ERR::SECURITY::INVALID_URL`. A bad `limit`, `sitemap` or path pattern is 400
+        `ERR::REQUEST::INVALID_PARAMETER`. Running out of credits mid-map is 402.
+
+        Scope `scrape`.
+      security:
+      - bearerAuth: []
+      x-spicrawl-scope: scrape
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MapRequest'
+            examples:
+              docs:
+                summary: Every page under /docs
+                value:
+                  url: https://docs.example.com
+                  include_paths: ['/docs/*']
+                  limit: 1000
+      responses:
+        '200':
+          description: The URLs found.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+            X-Credits-Charged:
+              description: Credits the discovery fetches cost, the same number as `credits_charged`.
+              schema:
+                type: integer
+                minimum: 0
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v1/crawl:
+    get:
+      tags:
+      - Crawl
+      operationId: crawlList
+      summary: List recent crawls
+      description: |
+        The calling organization's 20 most recent crawls, newest first, as status objects without pages. Not
+        paginated. Read pages with `GET /v1/crawl/{crawlID}/pages`.
+
+        Scope `batch` or `read`.
+      security:
+      - bearerAuth: []
+      x-spicrawl-scope: batch
+      responses:
+        '200':
+          description: The organization's recent crawls.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrawlList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+      - Crawl
+      operationId: crawlCreate
+      summary: Start a crawl
+      description: |
+        Starts crawling a site from `url` and answers `202` at once with the crawl `id`. The crawl follows the site's
+        sitemaps and links, fetches each page as a `/v1/scrape` call made with your key, and keeps the content for 72
+        hours. Poll `GET /v1/crawl/{crawlID}` until `status` is not `running`, then read
+        `GET /v1/crawl/{crawlID}/pages`.
+
+        `limit` is required: the most pages the crawl may discover. It is capped by the plan: 100 on Free, 1,000 on
+        Starter, 10,000 on Pro and Enterprise. `max_depth` counts link hops from the start URL; sitemap URLs
+        count as depth 1.
+
+        Each page that is fetched is billed as the scrape it is. Nothing is charged at submission.
+        `estimate_credits` is `limit` times the price of one page (1 credit, 3 with `js_render`), an upper bound.
+        `robots.txt` and each sitemap file are fetched as ordinary scrapes, 1 credit each for a plain fetch, and count
+        in `credits_used`. `max_credits` is a hard cap: the crawl stops fetching when the next page would pass it, and the pages still
+        queued become `over_budget`.
+
+        `robots.txt` is always honoured, with the agent token `Spicrawl`. One `robots.txt`, the start host's, governs
+        the whole crawl, subdomains included. A link it disallows is recorded as a `skipped_robots` page and does not
+        count toward `limit`. A `Crawl-delay` makes the crawl fetch one page at a time, with the delay capped at 10
+        seconds. If `robots.txt` cannot be read (a 5xx or no answer), the crawl fails with the error
+        `robots.txt unreachable`. A 4xx means no restrictions.
+
+        An organization may have 2 running crawls. A third is refused with 409.
+
+        When the crawl ends, every enabled webhook endpoint of the organization that subscribes to `crawl.completed`
+        or `crawl.failed` receives that event, as for batch jobs. There is no per-crawl endpoint. `data` is the crawl
+        object.
+
+        Scope `batch`.
+      security:
+      - bearerAuth: []
+      x-spicrawl-scope: batch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrawlCreate'
+            examples:
+              docs:
+                summary: Crawl a docs site as markdown, capped at 500 credits
+                value:
+                  url: https://docs.example.com
+                  limit: 200
+                  max_depth: 3
+                  include_paths: ['/docs/*']
+                  max_credits: 500
+                  scrape_options:
+                    response_format: markdown
+                    main_content_only: true
+      responses:
+        '202':
+          description: Accepted. The crawl is `running`.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrawlCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/PaymentRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v1/crawl/{crawlID}:
+    parameters:
+    - name: crawlID
+      in: path
+      required: true
+      description: The crawl `id`, as returned by POST /v1/crawl. An unknown id and another organization's id both answer 404.
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - Crawl
+      operationId: crawlGet
+      summary: Get a crawl and its progress
+      description: |
+        The crawl's status, its page counts and the credits spent so far. Poll until `status` is `completed`,
+        `cancelled` or `failed`. A crawl that was never found, or belongs to another organization, answers 404.
+
+        Scope `batch` or `read`.
+      security:
+      - bearerAuth: []
+      x-spicrawl-scope: batch
+      responses:
+        '200':
+          description: The crawl.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Crawl'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v1/crawl/{crawlID}/pages:
+    parameters:
+    - name: crawlID
+      in: path
+      required: true
+      description: The crawl `id`, as returned by POST /v1/crawl. An unknown id and another organization's id both answer 404.
+      schema:
+        type: string
+        format: uuid
+    get:
+      tags:
+      - Crawl
+      operationId: crawlPages
+      summary: List the pages of a crawl
+      description: |
+        The crawl's pages, in discovery order, 50 per page by default. Pages can be read while the crawl runs.
+        `content` is present only on `done` pages, in the `response_format` the crawl asked for. Follow
+        `next_cursor` until it is null. Content is kept for 72 hours after the crawl finishes; after that the page
+        rows remain but `content` is gone.
+
+        Scope `batch` or `read`.
+      security:
+      - bearerAuth: []
+      x-spicrawl-scope: batch
+      parameters:
+      - name: status
+        in: query
+        required: false
+        description: Only pages in this status.
+        schema:
+          $ref: '#/components/schemas/CrawlPageStatus'
+      - name: cursor
+        in: query
+        required: false
+        description: The `next_cursor` of the previous page. Opaque.
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        description: Pages to return. Default 50, at most 200.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      responses:
+        '200':
+          description: One page of results.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrawlPageList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /v1/crawl/{crawlID}/cancel:
+    parameters:
+    - name: crawlID
+      in: path
+      required: true
+      description: The crawl `id`, as returned by POST /v1/crawl. An unknown id and another organization's id both answer 404.
+      schema:
+        type: string
+        format: uuid
+    post:
+      tags:
+      - Crawl
+      operationId: crawlCancel
+      summary: Cancel a crawl
+      description: |
+        Stops a running crawl; takes no body. Pages still `queued` become `cancelled` and are not billed. A fetch
+        already under way finishes and is billed. Answers 200 with the crawl. A crawl that already ended answers
+        409 and is unchanged.
+
+        Scope `batch`.
+      security:
+      - bearerAuth: []
+      x-spicrawl-scope: batch
+      responses:
+        '200':
+          description: The crawl, `cancelled`.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/X-Request-Id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Crawl'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/ServerError'
   /v1/monitors:

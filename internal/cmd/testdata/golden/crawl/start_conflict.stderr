@@ -1,0 +1,14 @@
+{
+  "type": "https://docs.spicrawl.com/errors",
+  "title": "Conflict",
+  "status": 409,
+  "code": "ERR::REQUEST::CONFLICT",
+  "detail": "2 crawls already running",
+  "retryable": false,
+  "doc_url": "https://docs.spicrawl.com/errors",
+  "target_status": null,
+  "diagnostics": {
+    "hint": "check the request and try again"
+  },
+  "request_id": "<REQUEST_ID>"
+}
