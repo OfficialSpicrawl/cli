@@ -46,7 +46,7 @@ The result is one JSON object with the page under `content`:
 `spicrawl` is a single native binary that calls the [Spicrawl](https://spicrawl.com) web scraping API:
 
 - **Five output formats.** `--format` takes `html` (the API default), `markdown`, `text`, `json` or `pdf`; Markdown keeps only the main content unless you pass `--no-main-content`.
-- **JavaScript rendering.** `--render` runs the page's JavaScript and `--wait-for` waits for a CSS selector. The API picks the rendering tier (`fetch`, `js` or `browser`) from what the request needs; there is no engine to choose.
+- **JavaScript rendering.** Nothing to set: Spicrawl renders only when the page needs it, and `--wait-for` waits for a CSS selector (it needs `--render` or `--mode auto`). `--render` forces JavaScript rendering (1 credit). The API picks the rendering tier (`fetch`, `js` or `browser`) from what the request needs; there is no engine to choose.
 - **Batch jobs of up to 10,000 URLs.** `spicrawl batch submit` sends up to 10,000 URLs and 1 MiB per request as one server-side job, runs up to 50 items at once (server default 10) and tries each item up to 10 times (default 3).
 - **Parallel scrapes from stdin.** `spicrawl scrape -` reads one URL per line and runs 4 requests at once by default (`--concurrency`), with every scrape flag available.
 - **Structured data without a model.** `--extract` (CSS selectors), `--autoparse` (JSON-LD, OpenGraph) and `--links`.
@@ -264,7 +264,7 @@ spicrawl scrape https://example.com/form --method POST --request-body-file body.
 spicrawl scrape https://example.com/pricing --render --wait-for '.plans' --format markdown
 ```
 
-`--render` runs the page in a browser. `--wait-for` waits for a CSS selector (capped by `--wait-for-timeout`), `--wait` adds a fixed delay in milliseconds, and `--block images,fonts` skips resources you do not need.
+Leave `--render` off for normal and blocked pages: with no render options, Spicrawl fetches the page and renders it only when the fetch is blocked or an empty script shell (1 credit for a fetch or a JavaScript render, 2 for a full browser; failures cost 0). Pass `--render` when a page loads part of its content with scripts, or when you need `--wait-for`, `--actions` or a screenshot; it forces JavaScript rendering for 1 credit. `--render=false` forces a plain fetch. Browser-only options (`--wait-for`, `--block`, `--actions`, `--network-capture`) need `--render` or `--mode auto`; without one the API refuses the request with a 400. `--wait-for` waits for a CSS selector (capped by `--wait-for-timeout`), `--wait` adds a fixed delay in milliseconds, and `--block images,fonts` skips resources you do not need.
 
 ### How to extract structured data from a web page
 
@@ -317,7 +317,7 @@ spicrawl map https://docs.example.com --include '/docs/*' --exclude '/docs/old/*
 spicrawl batch submit urls.txt --format markdown --wait
 ```
 
-`spicrawl crawl` fetches the pages too, in the background. `--limit` is required, and each page is billed as the scrape it is (1 credit, 3 with `--render`); `--max-credits` is a hard cap. Every page carries its `metadata` (`title`, `description`, `lang`, `canonical`). Content stays readable for 72 hours after the crawl finishes, and `robots.txt` is always honoured. Two crawls can run at once; a third is refused with a 409.
+`spicrawl crawl` fetches the pages too, in the background. `--limit` is required, and each page is billed as the scrape it is (1 credit, also with `--render`); `--max-credits` is a hard cap. Every page carries its `metadata` (`title`, `description`, `lang`, `canonical`). Content stays readable for 72 hours after the crawl finishes, and `robots.txt` is always honoured. Two crawls can run at once; a third is refused with a 409.
 
 ```sh
 id=$(spicrawl crawl start https://docs.example.com --limit 200 --include '/docs/*' --json | jq -r .id)
@@ -461,7 +461,7 @@ There are 14 exit codes: 0 to 12, and 130. They are stable: never renumbered, on
 | 3 | `auth` | `ERR::AUTH::*`, or no API key configured | Set `SPICRAWL_API_KEY` or run `spicrawl login`; do not retry with the same key. |
 | 4 | `request` | `ERR::REQUEST::*`, `ERR::SECURITY::*`, `ERR::EXTRACT::INVALID_RULES`: fix the request | Change the parameter named in `diagnostics.hint`; do not retry unchanged. |
 | 5 | `limit` | `ERR::LIMIT::*`: rate, concurrency, quota or `max_cost` | If `retryable`, wait `retry_after_seconds` and retry; otherwise stop and tell the user. |
-| 6 | `upstream` | `ERR::UPSTREAM::*`: the target site failed or served a bot challenge, or answered outside `--allowed-status` | Retry later or try `--render`; accept an expected status with `--allowed-status`. |
+| 6 | `upstream` | `ERR::UPSTREAM::*`: the target site failed or served a bot challenge, or answered outside `--allowed-status` | Retry later; accept an expected status with `--allowed-status`. |
 | 7 | `proxy` | `ERR::PROXY::*` | Check the `--proxy` URL (`--proxy-verify`) or use another proxy. |
 | 8 | `engine` | `ERR::ENGINE::*`, `ERR::EXTRACT::FAILED`, or `ERR::INTERNAL::UNAVAILABLE` with `retryable: false` (capability not available on this deployment) | Retry only if `retryable` is true; otherwise drop that feature. |
 | 9 | `session` | `ERR::SESSION::*` | Create a new session; if the session is busy, wait and retry. |
@@ -509,11 +509,11 @@ Up to 10,000 URLs, and 1 MiB of request body, per `spicrawl batch submit`. A job
 
 ### Does it render JavaScript?
 
-Yes: add `--render` to run the page in a browser, and `--wait-for '<css selector>'` to wait for the content. Screenshots and PDF are rendered in a full browser automatically; you do not pick one.
+Yes. Left unset, Spicrawl renders only when a page is blocked or an empty script shell. Pass `--render` (1 credit) when a page loads part of its content with scripts; `--render=false` forces a plain fetch, and `--wait-for '<css selector>'` waits for the content (with `--render` or `--mode auto`). Screenshots and PDF are rendered in a full browser automatically; you do not pick one.
 
 ### Is Spicrawl free?
 
-Spicrawl is priced in credits: each successful request draws on your organization's monthly credit allowance. The [credits page](https://docs.spicrawl.com/credits) lists 1 credit for a plain fetch, 3 with `--render` and 8 for a screenshot or PDF (full-browser rendering); failed requests cost 0, and a cache hit is billed at the price of the fetch that stored it. `spicrawl usage summary` shows the current period against your allowance.
+Spicrawl is priced in credits: each successful request draws on your organization's monthly credit allowance. The [credits page](https://docs.spicrawl.com/credits) lists 1 credit for a fetch or a JavaScript render and 2 for a full browser when Spicrawl picks the step, 1 with `--render`, and 8 for a screenshot or PDF (full-browser rendering); failed requests cost 0, and a cache hit is billed at the price of the fetch that stored it. `spicrawl usage summary` shows the current period against your allowance.
 
 ### Does it work with Claude Code, Cursor, Codex and VS Code?
 
