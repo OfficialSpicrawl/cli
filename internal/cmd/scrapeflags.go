@@ -35,7 +35,7 @@ func addScrapeFlags(cmd *cobra.Command) *scrapeFlags {
 	f := cmd.Flags()
 	f.StringVar(&s.format, "format", "", "response_format: html|markdown|text|json|pdf")
 	f.StringVar(&s.method, "method", "", "HTTP method sent to the target (default GET; POST, PUT, PATCH or DELETE for a request body)")
-	f.BoolVar(&s.render, "render", false, "render JavaScript in a browser (js_render)")
+	f.BoolVar(&s.render, "render", false, "force JavaScript rendering, 3 credits (js_render); by default Spicrawl renders only when the page needs it, and --render=false forces a plain fetch")
 	f.BoolVar(&s.stealth, "stealth", false, "full-browser rendering hardened against bot detection (dearest tier)")
 	f.BoolVar(&s.impersonate, "impersonate", false, "fetch tier: present a real browser TLS/HTTP2 fingerprint (on by default; --impersonate=false turns it off)")
 	f.StringVar(&s.engine, "engine", "", "ignored: the API chooses the rendering tier")
