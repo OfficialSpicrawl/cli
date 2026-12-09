@@ -195,7 +195,7 @@ var crawlStartCmd = &cobra.Command{
 	Long: `Start a crawl and print its id and credit estimate. --limit, the most pages to
 discover, is required and capped by your plan (100 on Free, 1,000 on Starter,
 10,000 on Pro and Enterprise). The estimate is --limit times the price of one
-page (1 credit, 3 with --render): an upper bound, not a charge. --max-credits
+page (1 credit, also with --render): an upper bound, not a charge. --max-credits
 is a hard cap: the crawl stops when the next page would pass it.
 
 Two crawls can run at once; a third is refused with a 409.
@@ -690,7 +690,7 @@ func init() {
 	s.StringVar(&crawlStartFormat, "format", "", "page format: markdown (default), html, text or json")
 	s.BoolVar(&crawlStartMain, "main-content", false, "keep only the main article of each page")
 	s.BoolVar(&crawlStartLinks, "links", false, "return each page's links (absolute URLs) as links on the page")
-	s.BoolVar(&crawlStartRender, "render", false, "render each page in a browser (3 credits a page instead of 1)")
+	s.BoolVar(&crawlStartRender, "render", false, "render each page in a browser (1 credit a page, same as a fetch)")
 	s.StringVar(&crawlStartMode, "mode", "", "auto: escalate through tiers until one succeeds")
 	s.StringVar(&crawlStartWaitFor, "wait-for", "", "CSS selector to wait for on each page")
 	s.IntVar(&crawlStartWaitTimeout, "wait-for-timeout", 0, "cap on --wait-for, ms")

@@ -317,7 +317,7 @@ spicrawl map https://docs.example.com --include '/docs/*' --exclude '/docs/old/*
 spicrawl batch submit urls.txt --format markdown --wait
 ```
 
-`spicrawl crawl` fetches the pages too, in the background. `--limit` is required, and each page is billed as the scrape it is (1 credit, 3 with `--render`); `--max-credits` is a hard cap. Every page carries its `metadata` (`title`, `description`, `lang`, `canonical`). Content stays readable for 72 hours after the crawl finishes, and `robots.txt` is always honoured. Two crawls can run at once; a third is refused with a 409.
+`spicrawl crawl` fetches the pages too, in the background. `--limit` is required, and each page is billed as the scrape it is (1 credit, also with `--render`); `--max-credits` is a hard cap. Every page carries its `metadata` (`title`, `description`, `lang`, `canonical`). Content stays readable for 72 hours after the crawl finishes, and `robots.txt` is always honoured. Two crawls can run at once; a third is refused with a 409.
 
 ```sh
 id=$(spicrawl crawl start https://docs.example.com --limit 200 --include '/docs/*' --json | jq -r .id)
