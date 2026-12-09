@@ -127,7 +127,7 @@ Many URLs
   spicrawl scrape https://example.com/blog/launch --format markdown
 
   # Wait for the element that holds the data
-  spicrawl scrape https://example.com/pricing --mode auto --wait-for '.plans' --format markdown
+  spicrawl scrape https://example.com/pricing --render --wait-for '.plans' --format markdown
 
   # Through a residential exit in Germany, with the metadata on stderr
   spicrawl scrape https://example.de/produkt/42 --premium-proxy --country de --meta
