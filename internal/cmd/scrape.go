@@ -126,8 +126,8 @@ Many URLs
 	Example: `  # A page as clean markdown, for an LLM context window
   spicrawl scrape https://example.com/blog/launch --format markdown
 
-  # Force JavaScript rendering (3 credits) and wait for the element that holds the data
-  spicrawl scrape https://example.com/pricing --render --wait-for '.plans' --format markdown
+  # Wait for the element that holds the data
+  spicrawl scrape https://example.com/pricing --mode auto --wait-for '.plans' --format markdown
 
   # Through a residential exit in Germany, with the metadata on stderr
   spicrawl scrape https://example.de/produkt/42 --premium-proxy --country de --meta

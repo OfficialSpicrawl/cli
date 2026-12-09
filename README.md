@@ -46,7 +46,7 @@ The result is one JSON object with the page under `content`:
 `spicrawl` is a single native binary that calls the [Spicrawl](https://spicrawl.com) web scraping API:
 
 - **Five output formats.** `--format` takes `html` (the API default), `markdown`, `text`, `json` or `pdf`; Markdown keeps only the main content unless you pass `--no-main-content`.
-- **JavaScript rendering.** Nothing to set: Spicrawl renders only when the page needs it, and `--wait-for` waits for a CSS selector. `--render` forces JavaScript rendering. The API picks the rendering tier (`fetch`, `js` or `browser`) from what the request needs; there is no engine to choose.
+- **JavaScript rendering.** Nothing to set: Spicrawl renders only when the page needs it, and `--wait-for` waits for a CSS selector (it needs `--render` or `--mode auto`). `--render` forces JavaScript rendering. The API picks the rendering tier (`fetch`, `js` or `browser`) from what the request needs; there is no engine to choose.
 - **Batch jobs of up to 10,000 URLs.** `spicrawl batch submit` sends up to 10,000 URLs and 1 MiB per request as one server-side job, runs up to 50 items at once (server default 10) and tries each item up to 10 times (default 3).
 - **Parallel scrapes from stdin.** `spicrawl scrape -` reads one URL per line and runs 4 requests at once by default (`--concurrency`), with every scrape flag available.
 - **Structured data without a model.** `--extract` (CSS selectors), `--autoparse` (JSON-LD, OpenGraph) and `--links`.
@@ -261,10 +261,10 @@ spicrawl scrape https://example.com/form --method POST --request-body-file body.
 ### How to scrape a JavaScript-rendered page
 
 ```sh
-spicrawl scrape https://example.com/pricing --render --wait-for '.plans' --format markdown
+spicrawl scrape https://example.com/pricing --mode auto --wait-for '.plans' --format markdown
 ```
 
-There is nothing to set for a script-built page: with no render options, Spicrawl fetches the page and renders it only when the fetch is blocked or empty (1 credit for a fetch or a JavaScript render, 2 for a full browser; failures cost 0). `--render` forces JavaScript rendering (3 credits), and `--render=false` forces a plain fetch. `--wait-for` waits for a CSS selector (capped by `--wait-for-timeout`), `--wait` adds a fixed delay in milliseconds, and `--block images,fonts` skips resources you do not need.
+There is nothing to set for a script-built page: with no render options, Spicrawl fetches the page and renders it only when the fetch is blocked or empty (1 credit for a fetch or a JavaScript render, 2 for a full browser; failures cost 0). `--render` forces JavaScript rendering (3 credits), and `--render=false` forces a plain fetch. Browser-only options (`--wait-for`, `--block`, `--actions`, `--network-capture`) need `--render` or `--mode auto`; without one the API refuses the request with a 400. `--wait-for` waits for a CSS selector (capped by `--wait-for-timeout`), `--wait` adds a fixed delay in milliseconds, and `--block images,fonts` skips resources you do not need.
 
 ### How to extract structured data from a web page
 
@@ -509,7 +509,7 @@ Up to 10,000 URLs, and 1 MiB of request body, per `spicrawl batch submit`. A job
 
 ### Does it render JavaScript?
 
-Yes, with nothing to set: Spicrawl renders only when the page needs it. `--render` forces JavaScript rendering, `--render=false` forces a plain fetch, and `--wait-for '<css selector>'` waits for the content. Screenshots and PDF are rendered in a full browser automatically; you do not pick one.
+Yes, with nothing to set: Spicrawl renders only when the page needs it. `--render` forces JavaScript rendering, `--render=false` forces a plain fetch, and `--wait-for '<css selector>'` waits for the content (with `--render` or `--mode auto`). Screenshots and PDF are rendered in a full browser automatically; you do not pick one.
 
 ### Is Spicrawl free?
 

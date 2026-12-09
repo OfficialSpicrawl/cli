@@ -83,7 +83,7 @@ also pass `--base-url` or set `SPICRAWL_BASE_URL`; the MCP, docs and skill URLs 
 
 ~~~bash
 spicrawl scrape https://example.com --format markdown                   # one page
-spicrawl scrape https://example.com/app --wait-for '.content'           # script-built page: nothing to set; --render forces JS (3 credits)
+spicrawl scrape https://example.com/app --mode auto --wait-for '.content'  # waits for an element; --render forces JS (3 credits)
 spicrawl scrape https://example.de --proxy "$MY_PROXY_URL"               # through your own proxy
 spicrawl scrape https://example.com/p/1 --extract '{"title":"h1","price":".price"}'
 spicrawl scrape - --format markdown --concurrency 8 < urls.txt          # many URLs, one JSON line each
@@ -433,7 +433,7 @@ When a request fails, or returns something unusable, report it once per problem 
 
 1. Start cheap: `{"url": …, "response_format": "markdown"}` (1 credit).
 2. Check the site's status (`X-Target-Status`), not just the HTTP status.
-3. Empty or skeleton content → nothing to set: auto mode renders when needed. Send `js_render: false` only to force a plain fetch.
+3. Empty or skeleton content → nothing to set: auto mode renders when needed. Send `js_render: false` only to force a plain fetch. Browser-only fields (`wait_for`, `actions`, `screenshot`, `block_resources`, `network_capture`) still need `js_render: true` or `mode: "auto"`, else 400.
 4. Blocked or challenged → retry once, then the user's own residential `proxy`; still blocked → stop and report.
 5. Need fields, not prose → `autoparse: true` first, then an `extract` schema (`ai_extract` is coming soon).
 6. More than about 20 URLs → a batch job (or `spicrawl scrape -` with `--concurrency`), not a loop.
