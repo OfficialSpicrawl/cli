@@ -1,0 +1,9 @@
+id           0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d71
+status       failed
+url          https://shop.example/
+preset       full
+region       global
+credits      2 used
+created      <TIMESTAMP>
+finished     <TIMESTAMP>
+error        OUT_OF_CREDITS: the workspace ran out of credits

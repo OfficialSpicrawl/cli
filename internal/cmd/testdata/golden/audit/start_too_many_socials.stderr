@@ -1,0 +1,4 @@
+{
+  "error": "--social takes at most 5 profile URLs, got 6",
+  "exit_code": 2
+}

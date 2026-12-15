@@ -44,7 +44,7 @@ func TestHelpIsCobrasOwnUnlessLive(t *testing.T) {
 		}
 	}
 	root := helpOut(t)
-	if !strings.Contains(root, "Available Commands:\n  auth ") || !strings.Contains(root, "\nUse \"spicrawl [command] --help\" for more information about a command.\n") {
+	if !strings.Contains(root, "Available Commands:\n  audit ") || !strings.Contains(root, "\nUse \"spicrawl [command] --help\" for more information about a command.\n") {
 		t.Errorf("piped root help is not cobra's:\n%s", root)
 	}
 

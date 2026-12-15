@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 — 2026-12-15: Audit
+
+- **Added:** `spicrawl audit` audits a website and its social profiles in the background (`POST /v1/audit`). `start <url>` takes `--preset compliance|brand|full`, `--region IN|global`, what you were told about the business (`--legal-name`, `--category`, `--country`, `--product`, repeatable), `--social` (repeatable, at most 5), `--max-pages`, `--screenshots`, `--posts-limit` and `--include-content`; only the flags you set are sent. `--wait` polls until the audit finishes and prints the report, and exits 11 if `--max-wait` elapses first and 4 if the audit failed or was cancelled. `status <id>` (also with `--wait`), `report <id>`, `cancel <id>` (`--yes` without a terminal) and `list` (`--limit`, `--cursor`, `--all`) cover the rest. Each page fetched is billed as the scrape it is; there is no audit fee.
+- **Added:** the report view shows the count per severity, the findings from high to info with their evidence URLs, the required pages and whether each was found, what could not be checked, and the social profiles. It has no verdict and no score, and what could not be checked is not the same as clean. `--json` prints the API's answer unchanged.
+- **Changed:** `spicrawl webhooks` accepts the `audit.completed` and `audit.failed` events.
+
 ## 0.5.0 — 2026-12-07: Map and crawl
 
 - **Added:** `spicrawl map <url>` lists a site's URLs (`POST /v1/map`) from its sitemaps and the start page's links. It prints one URL per line, also when piped; `--json` prints the API's answer unchanged. `--limit`, `--include`, `--exclude`, `--sitemap include|skip|only`, `--subdomains` and `--render` map to the request. A list cut at `--limit`, or a sitemap that could not be read, is reported on stderr.
