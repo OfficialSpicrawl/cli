@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 — 2026-12-16: Audit estimate in the help
+
+- **Fixed:** `spicrawl audit start --help` left the social profiles out of the credit estimate. It also counts 2 fetches for each profile (5 profiles unless you pass `--social`), so a default audit is estimated at 75 credits. The number the command prints was always right, and you are still charged only for what was fetched.
+
 ## 0.6.0 — 2026-12-15: Audit
 
 - **Added:** `spicrawl audit` audits a website and its social profiles in the background (`POST /v1/audit`). `start <url>` takes `--preset compliance|brand|full`, `--region IN|global`, what you were told about the business (`--legal-name`, `--category`, `--country`, `--product`, repeatable), `--social` (repeatable, at most 5), `--max-pages`, `--screenshots`, `--posts-limit` and `--include-content`; only the flags you set are sent. `--wait` polls until the audit finishes and prints the report, and exits 11 if `--max-wait` elapses first and 4 if the audit failed or was cancelled. `status <id>` (also with `--wait`), `report <id>`, `cancel <id>` (`--yes` without a terminal) and `list` (`--limit`, `--cursor`, `--all`) cover the rest. Each page fetched is billed as the scrape it is; there is no audit fee.

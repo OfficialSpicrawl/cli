@@ -138,8 +138,9 @@ var auditStartCmd = &cobra.Command{
 	Use:   "start <url>",
 	Short: "Start an audit; with --wait, follow it and print the report",
 	Long: `Start an audit and print its id and credit estimate. The estimate is the most
-pages it may fetch (--max-pages, default 15) times 3, or times 8 with
---screenshots: an upper bound, not a charge.
+fetches it may make, times 3, or times 8 with --screenshots: --max-pages
+(default 15) plus 2 for each social profile, 5 profiles unless you pass
+--social. It is an upper bound, not a charge.
 
 --preset is compliance (vetting a merchant or seller), brand (a site and brand
 review) or full (both, the default). --region IN also requires the shipping and
