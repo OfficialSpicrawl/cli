@@ -1,0 +1,36 @@
+id           0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d72
+status       completed
+url          https://shop.example/
+preset       full
+region       IN
+credits      12 used
+created      <TIMESTAMP>
+finished     <TIMESTAMP>
+
+findings     1 high  1 medium  0 low  1 info
+
+HIGH
+  POLICY_REFUND_MISSING  No refund page
+      d
+      evidence: https://shop.example/
+
+MEDIUM
+  CONTENT_CLAIM  Claim ]0;pwned  on page
+      d
+      evidence: https://shop.example/about
+
+INFO
+  DOMAIN_NAME_MISMATCH  Name differs
+      d
+
+Required pages
+  refund     missing
+  terms      found    https://shop.example/terms
+
+Could NOT be checked (not the same as clean)
+  https://www.instagram.com/shop  blocked: login wall
+  rdap  unavailable: registry did not answer
+
+Social profiles
+  linkedin   ok           https://www.linkedin.com/company/shop  (links back, 0 posts read, 3 in the last 30 days)
+  instagram  blocked      https://www.instagram.com/shop  (does not link back, 0 posts read)

@@ -27,17 +27,22 @@
         "OPTIONS"
       ],
       "default": "GET",
-      "description": "HTTP method sent to the target (case-insensitive). There is no request-body parameter, so non-GET methods are sent without a body; only GET/HEAD/OPTIONS are retried on transient failure and only GET results are cached."
+      "description": "HTTP method sent to the target (case-insensitive). POST, PUT, PATCH and DELETE can carry a `body`. Only GET results are cached. GET, HEAD and OPTIONS may be retried on transient failure. Other methods are retried on another exit only when the failure happened before anything was sent (no exit available, proxy refused the connection or credentials), never after."
     },
     "js_render": {
       "type": "boolean",
       "default": false,
-      "description": "Run the page's JavaScript before capture (3 credits on datacenter or your own proxy; 25 on managed residential exits, coming soon). Required by every browser-only flag unless stealth or mode=auto is set; cannot be combined with mode=auto. If omitted, the project's stored default applies."
+      "description": "Run the page's JavaScript before capture (1 credit on datacenter or your own proxy; 10 on managed residential exits, coming soon). Required by every browser-only flag unless stealth or mode=auto is set; cannot be combined with mode=auto. If omitted, the project's stored default applies."
     },
     "stealth": {
       "type": "boolean",
       "default": false,
       "description": "Coming soon. Render with full-browser rendering hardened against bot detection, flat 25 credits at any proxy tier; wins over js_render when both are set. Cannot be combined with mode=auto; returns 503 ERR::ENGINE::UNAVAILABLE where it is not available. If omitted, the project's stored default applies."
+    },
+    "solve_captcha": {
+      "type": "boolean",
+      "default": false,
+      "description": "Solve the captcha widgets embedded in the page (Cloudflare Turnstile, reCAPTCHA v2, hCaptcha) before `actions` run. Selects full-browser rendering, as `stealth` does. Cannot be combined with mode=auto, which returns 400 ERR::REQUEST::INCOMPATIBLE_FLAGS. Blocking challenge pages are solved on full-browser renders without this flag when the platform has a provider configured. A successful solve adds 5 credits (see x-spicrawl-credits)."
     },
     "impersonate": {
       "type": "boolean",
@@ -425,6 +430,20 @@
                     "default": false,
                     "description": "Scroll to the bottom of the page."
                   },
+                  "max_iterations": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "default": 10,
+                    "description": "With to_bottom, the most scroll-and-measure passes. Stops early once the page height stops changing. Refused with 400 unless to_bottom is true."
+                  },
+                  "settle_ms": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "default": 1500,
+                    "description": "With to_bottom, the wait after each pass before the page height is re-read, so lazy-loaded content can arrive. Refused with 400 unless to_bottom is true."
+                  },
                   "label": {
                     "type": "string",
                     "description": "Name echoed in diagnostics and screenshot labels; defaults to `<verb>[index]`."
@@ -624,6 +643,13 @@
       },
       "description": "Ordered browser workflow (click, fill, scroll, ...), validated before anything is spent. Browser-only and makes the request uncacheable. A failed step ends the request at 0 credits unless that step has on_error=skip."
     },
+    "scroll_pages": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 20,
+      "default": 0,
+      "description": "Scroll to the bottom up to this many times before capture, stopping early once the page stops growing. For infinite-scroll pages (feeds, search results, social timelines) where only the first screen is in the page until scrolled. Shorthand for a trailing {\"scroll\": {\"to_bottom\": true, \"max_iterations\": N}} step after actions. Routes like actions: full-browser rendering. With neither js_render nor mode=auto it is 400 ERR::REQUEST::INCOMPATIBLE_FLAGS. Out of range is 400 ERR::REQUEST::INVALID_PARAMETER. Refused on /v1/batch with 400 INVALID_PARAMETER. If scrolling stops early, the page is returned with the warning scroll_pages: scrolling stopped early: reason."
+    },
     "block_resources": {
       "type": "array",
       "uniqueItems": false,
@@ -696,6 +722,22 @@
       },
       "description": "Headers sent to the target, as name -> string value. Hop-by-hop headers (Connection, Keep-Alive, Proxy-Authenticate, Proxy-Authorization, TE, Trailer, Transfer-Encoding, Upgrade, Host, Content-Length) are refused with 400 ERR::REQUEST::INVALID_PARAMETER. If omitted, the project's stored default applies."
     },
+    "body": {
+      "description": "Request body sent to the target, with `method` POST, PUT, PATCH or DELETE. A JSON object or array is sent as JSON, with `Content-Type: application/json` set unless `custom_headers` sets one. A string is sent as-is and needs a `Content-Type` of `application/json` or `application/x-www-form-urlencoded` in `custom_headers`, and must parse as that type (400 ERR::REQUEST::BODY_INVALID otherwise). Plain fetch only: refused with 400 ERR::REQUEST::BODY_NEEDS_PLAIN_FETCH alongside `js_render`, `stealth`, `mode`, `solve_captcha`, `actions`, screenshots, waits, `block_resources`, `response_format=pdf` or `session_id`. With `method` GET, HEAD, OPTIONS or none, refused with 400 ERR::REQUEST::BODY_NEEDS_METHOD. The encoded body is capped at 64 KiB (413 ERR::REQUEST::BODY_TOO_LARGE). Credential and payment fields and login, checkout or payment paths are refused with 400 ERR::REQUEST::BODY_REFUSED. Off unless enabled for the workspace (403 ERR::AUTH::BODY_NOT_ENABLED; contact support). Not accepted on batch items. Never cached or retried. Priced as a plain fetch (1 credit on the usual billable statuses, 0 on failure).",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": true
+        },
+        {
+          "type": "array",
+          "items": {}
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
     "network_capture": {
       "allOf": [
         {
@@ -755,7 +797,7 @@
           }
         }
       ],
-      "description": "Record the XHR/fetch responses the page itself made (often cleaner JSON than the DOM), returned under `network` in the JSON envelope. Browser-only; no extra credits."
+      "description": "Record the XHR/fetch responses the page itself made (often cleaner JSON than the DOM), returned under `network` in the JSON envelope. Browser-only (`js_render` or `stealth`); no extra credits."
     },
     "autoparse": {
       "type": "boolean",
@@ -810,7 +852,7 @@
               "type": "object",
               "minProperties": 1,
               "maxProperties": 100,
-              "description": "Field name -> selector string or rule. A string may end in `@attr` (e.g. `a.next@href`) to return that attribute. 1-100 fields per level.",
+              "description": "Field name -> selector string or rule. A string may end in `@attr` (e.g. `a.next@href`) to return that attribute. A string may end in `[]` before any `@attr` (e.g. `.titleline > a[]`, `a[]@href`) to return every match as a list, the shorthand for a list rule. 1-100 fields per level.",
               "additionalProperties": {
                 "oneOf": [
                   {
@@ -940,7 +982,12 @@
     },
     "main_content_only": {
       "type": "boolean",
-      "description": "true strips nav/footer/aside to the main article; false keeps the whole document. Omitted keeps the pipeline default (main-content isolation on for markdown). Applies to markdown/text/cleaned output. If omitted, the project's stored default applies."
+      "description": "true strips nav/footer/aside to the main article; false keeps the whole document. Omitted is on by default for markdown, text and json, and off for html; pass false to keep the whole page. Applies to markdown/text/cleaned output. A request or project value always wins."
+    },
+    "sections": {
+      "type": "boolean",
+      "default": false,
+      "description": "Return `sections` (the main-content markdown split at its ATX headings) in the JSON envelope. Applies only to an explicit `response_format=json`; ignored for other formats."
     },
     "include_tags": {
       "type": "array",
@@ -971,7 +1018,7 @@
         "pdf"
       ],
       "default": "html",
-      "description": "Body shape: html/markdown/text return the document itself, json the envelope, pdf a PDF printed by a real browser (needs full-browser rendering). extract, autoparse, links, ai_extract, network_capture or screenshot override this to the JSON envelope with X-Warning FORMAT_COERCED. A non-HTML target (image, binary) requested as markdown/text fails 502 ERR::EXTRACT::FAILED at 0 credits. If omitted, the project's stored default applies."
+      "description": "Body shape: html/markdown/text return the document itself, json the envelope (BREAKING CHANGE: an explicit json request now gets the main-content markdown as `content` and heading-split `sections`, not the raw HTML), pdf a PDF printed by a real browser (needs full-browser rendering). extract, autoparse, links, ai_extract, network_capture or screenshot override this to the JSON envelope with X-Warning FORMAT_COERCED. A non-HTML target (image, binary) requested as markdown/text fails 502 ERR::EXTRACT::FAILED at 0 credits. If omitted, the project's stored default applies."
     },
     "cache": {
       "type": "boolean",
@@ -988,7 +1035,7 @@
       "type": "integer",
       "minimum": 0,
       "default": 0,
-      "description": "Credit ceiling; 0 means none. Checked against the dearest reachable outcome (the top rung under mode=auto) before anything runs, failing 400 ERR::LIMIT::MAX_COST_EXCEEDED at 0 credits."
+      "description": "Credit ceiling; 0 means none. Checked against the dearest reachable outcome (the top rung under mode=auto) before anything runs, failing 400 ERR::LIMIT::MAX_COST_EXCEEDED at 0 credits. It is also the only way a bot-challenge climb may bill above the request's own price: a request is never billed above its own price unless `max_cost` or `mode=auto` allows it, so without `max_cost` a challenged request returns ERR::UPSTREAM::CHALLENGE at 0 credits rather than climbing to a browser. Set it to the browser rung's price to allow the climb."
     },
     "original_status": {
       "type": "boolean",
@@ -1010,7 +1057,7 @@
       "type": "object",
       "minProperties": 1,
       "maxProperties": 100,
-      "description": "Field name -> selector string or rule. A string may end in `@attr` (e.g. `a.next@href`) to return that attribute. 1-100 fields per level.",
+      "description": "Field name -> selector string or rule. A string may end in `@attr` (e.g. `a.next@href`) to return that attribute. A string may end in `[]` before any `@attr` (e.g. `.titleline > a[]`, `a[]@href`) to return every match as a list, the shorthand for a list rule. 1-100 fields per level.",
       "additionalProperties": {
         "oneOf": [
           {

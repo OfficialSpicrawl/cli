@@ -190,6 +190,13 @@ spicrawl crawl status <id> [--wait] [--poll 5s] [--max-wait 30m]   exit 11 when 
 spicrawl crawl pages <id> [--status S] [--limit N] [--cursor C] [--all]   --all merges the pages in --json
 spicrawl crawl cancel <id> [--yes]               --yes required without a TTY
 spicrawl crawl list                              the 20 most recent, no pagination
+spicrawl audit start <url> [--preset P] [--region R] [--legal-name N] [--category C] [--country CC] [--product P ...]
+                     [--social URL ...] [--max-pages N] [--screenshots] [--posts-limit N] [--include-content]
+                     [--wait] [--poll 5s] [--max-wait 30m]   only flags that were set are sent
+spicrawl audit status <id> [--wait] [--poll 5s] [--max-wait 30m]   exit 11 when it gives up, 4 if failed/cancelled
+spicrawl audit report <id>                       counts per severity, findings, pages, "could NOT be checked", socials; no verdict
+spicrawl audit cancel <id> [--yes]               --yes required without a TTY
+spicrawl audit list [--limit N] [--cursor C] [--all]
 
 spicrawl sessions create [--engine fetch|js|browser] [--ttl S] [--country CC] [--rotate-ip] [--sticky-key K]
 spicrawl sessions list | get <id> | context <id> | release <id> | delete <id> [--yes]

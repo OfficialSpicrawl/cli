@@ -1,0 +1,16 @@
+{
+  "id": "0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d71",
+  "status": "failed",
+  "url": "https://shop.example/",
+  "preset": "full",
+  "region": "global",
+  "created_at": "<TIMESTAMP>",
+  "started_at": "<TIMESTAMP>",
+  "completed_at": "<TIMESTAMP>",
+  "credits": 2,
+  "error": {
+    "code": "OUT_OF_CREDITS",
+    "message": "the workspace ran out of credits"
+  },
+  "report": null
+}

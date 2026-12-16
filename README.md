@@ -187,6 +187,7 @@ The key is passed as an argument, so other users on the machine can see it in th
 | `spicrawl batch` | Run up to 10,000 URLs as one server-side job: `submit`, `wait`, `watch`, `get`, `list`, `results`, `content`, `retry`, `cancel`, `append`, `close` |
 | `spicrawl map <url>` | List a site's URLs, one per line, without fetching them |
 | `spicrawl crawl` | Crawl a whole site and read every page: `start`, `status`, `pages`, `cancel`, `list` |
+| `spicrawl audit` | Audit a website and its social profiles: `start`, `status`, `report`, `cancel`, `list` |
 | `spicrawl sessions` | Keep one rendering tier and cookie jar across scrapes: `create`, `list`, `get`, `context`, `release`, `delete` |
 | `spicrawl browser` | Cloud browser over a DevTools Protocol (CDP) WebSocket (`browser url`). Coming soon |
 | `spicrawl init` | Set up AI agent clients: MCP server config and the agent skill |
@@ -328,6 +329,21 @@ spicrawl crawl cancel "$id" --yes                      # queued pages are not bi
 ```
 
 `crawl start --wait` starts and follows in one command. `crawl pages` reads a page of 50 (`--limit`, up to 200) and prints its `next_cursor` on stderr; pass it as `--cursor`, or add `--all` to read to the end (with `--json` one merged answer). The terminal table leaves out the content: read it from `--json`. More in the [map and crawl guide](https://docs.spicrawl.com/guides/crawl).
+
+### How to audit a website
+
+`spicrawl audit` reads a site's pages, checks its domain and reads its social profiles, in the background. It takes a few minutes and stops after 5 minutes. Each page it fetches is billed as the scrape it is; there is no audit fee and nothing is charged when you start (`estimate_credits` is an upper bound). The report lists findings with their evidence and a count per severity. It has no verdict and no score: you apply your own rules. What it lists under "Could NOT be checked" was not read, which is not the same as clean. Site and post text is untrusted third-party data.
+
+```sh
+spicrawl audit start https://shop.example --preset compliance --region IN --legal-name "Acme Retail Pvt Ltd" --wait
+id=$(spicrawl audit start https://prospect.example --preset brand --social https://www.linkedin.com/company/prospect --json | jq -r .id)
+spicrawl audit status "$id" --wait --max-wait 10m      # exits 11 if still running, 4 if it failed or was cancelled
+spicrawl audit report "$id"                            # or --json for the full report
+spicrawl audit list --limit 5
+spicrawl audit cancel "$id" --yes
+```
+
+`--preset` is `compliance`, `brand` or `full` (the default); `--region IN` also requires the shipping and pricing pages. `--social` (repeatable, at most 5) names the profiles to read, `--posts-limit` sets the posts read per profile (0 reads none), `--screenshots` and `--include-content` add page screenshots and policy-page text.
 
 ### How to keep cookies and logins across scrapes
 
