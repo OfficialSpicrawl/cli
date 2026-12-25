@@ -1003,6 +1003,11 @@
       },
       "description": "CSS selectors; remove matching elements, applied after include_tags and before main_content_only."
     },
+    "exclude_hidden": {
+      "type": "boolean",
+      "default": false,
+      "description": "Removes text hidden with the `hidden` attribute or inline styles (`display:none`, `visibility:hidden`, `opacity:0`, `font-size:0`, clipped or far off-screen boxes, `transform:scale(0)`, transparent text, or text the same colour as its own inline background in common notations), plus `<input type=\"hidden\">`. Zero-width space, word joiner, byte-order mark and tag characters are stripped from the text; joiners that emoji and some scripts need are kept. Off by default. Not detected: hiding done by a site's stylesheet or by script, a 1px clipped box, and a visible child of a hidden parent (it goes with the parent). A collapsed `<details>` stays. Structured data taken from page metadata (JSON-LD, meta tags via `autoparse`) is not filtered. Applies to `markdown`, `text` and `json`. `html` is the page as retrieved and is not changed, except when `extract`, `autoparse` or `links` is also set: then the content is the cleaned page and hidden elements are removed. If most of the page's text is marked hidden, the small result carries the `PAGE_MOSTLY_HIDDEN` warning; if the page only fades its content in, retry without `exclude_hidden`."
+    },
     "parse_pdf": {
       "type": "boolean",
       "default": true,

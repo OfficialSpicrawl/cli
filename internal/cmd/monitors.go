@@ -24,7 +24,8 @@ the last check. A change is confirmed after --confirm-checks checks in a row, an
 sent to the monitor's webhook endpoint (see "spicrawl webhooks").
 
 --selector watches the matching elements instead of the main content. --js renders
-the page in a browser before reading it, which costs more credits. --site watches
+the page in a browser before reading it; a check is 1 credit with or without it.
+--ignore-pattern cuts matching text (dates, counters) before comparing. --site watches
 every page under the URL's host, up to --max-pages; its changes list the pages that
 changed, were added or were removed.
 
@@ -64,6 +65,7 @@ type monitorOpts struct {
 	maxPages      int
 	include       []string
 	exclude       []string
+	ignore        []string
 	maxCredits    int
 }
 
@@ -78,13 +80,14 @@ func monitorAddFlags(c *cobra.Command, o *monitorOpts, create bool) {
 	f.StringVar(&o.every, "every", "", "how often to check: seconds, or 30m, 1h, 1d (default: the plan's minimum)")
 	f.StringVar(&o.webhook, "webhook", "", "id of the webhook endpoint that receives its events")
 	f.IntVar(&o.confirmChecks, "confirm-checks", 0, "checks in a row that must see a change before it counts, 1 to 10 (default 1)")
-	f.BoolVar(&o.js, "js", false, "render the page in a browser before reading it (costs more credits)")
+	f.BoolVar(&o.js, "js", false, "render the page in a browser before reading it (1 credit a check, as without)")
 	if create {
 		f.BoolVar(&o.site, "site", false, "watch every page under the URL's host, not just the one page")
 	}
 	f.IntVar(&o.maxPages, "max-pages", 0, "site only: the most pages a run considers")
 	f.StringArrayVar(&o.include, "include", nil, "site only: a path pattern a page must match (repeatable)")
 	f.StringArrayVar(&o.exclude, "exclude", nil, "site only: a path pattern that drops a page (repeatable)")
+	f.StringArrayVar(&o.ignore, "ignore-pattern", nil, "regular expression (Go syntax) cut from the page text before comparing (repeatable, at most 20, 200 characters each)")
 	f.IntVar(&o.maxCredits, "max-credits-per-run", 0, "site only: the most credits one run may spend")
 }
 
@@ -153,6 +156,15 @@ func monitorBody(cmd *cobra.Command, o *monitorOpts, create bool) (map[string]an
 	if set("exclude") {
 		body["exclude_paths"] = monitorPatterns(o.exclude)
 	}
+	if set("ignore-pattern") {
+		// Sent as typed: spaces are part of a regular expression. Only a
+		// lone --ignore-pattern "" clears the list.
+		ignore := o.ignore
+		if len(ignore) == 1 && ignore[0] == "" {
+			ignore = []string{}
+		}
+		body["ignore_patterns"] = ignore
+	}
 	if set("max-credits-per-run") {
 		switch {
 		case o.maxCredits > 0:
@@ -209,25 +221,26 @@ func monitorEveryText(sec int64) string {
 
 // monitorOut is the part of a monitor the human views read.
 type monitorOut struct {
-	ID                     string  `json:"id"`
-	Name                   string  `json:"name"`
-	URL                    string  `json:"url"`
-	Scope                  string  `json:"scope"`
-	Selector               *string `json:"selector"`
-	JSRender               bool    `json:"js_render"`
-	IntervalSeconds        int64   `json:"interval_seconds"`
-	CurrentIntervalSeconds int64   `json:"current_interval_seconds"`
-	ConfirmChecks          int     `json:"confirm_checks"`
-	WebhookEndpointID      *string `json:"webhook_endpoint_id"`
-	Enabled                bool    `json:"enabled"`
-	DisabledReason         *string `json:"disabled_reason"`
-	LastError              *string `json:"last_error"`
-	LastCheckedAt          *string `json:"last_checked_at"`
-	LastChangedAt          *string `json:"last_changed_at"`
-	NextCheckAt            *string `json:"next_check_at"`
-	MaxPages               *int    `json:"max_pages"`
-	MaxCreditsPerRun       *int64  `json:"max_credits_per_run"`
-	PagesTracked           int     `json:"pages_tracked"`
+	ID                     string   `json:"id"`
+	Name                   string   `json:"name"`
+	URL                    string   `json:"url"`
+	Scope                  string   `json:"scope"`
+	Selector               *string  `json:"selector"`
+	JSRender               bool     `json:"js_render"`
+	IntervalSeconds        int64    `json:"interval_seconds"`
+	CurrentIntervalSeconds int64    `json:"current_interval_seconds"`
+	ConfirmChecks          int      `json:"confirm_checks"`
+	WebhookEndpointID      *string  `json:"webhook_endpoint_id"`
+	Enabled                bool     `json:"enabled"`
+	DisabledReason         *string  `json:"disabled_reason"`
+	LastError              *string  `json:"last_error"`
+	LastCheckedAt          *string  `json:"last_checked_at"`
+	LastChangedAt          *string  `json:"last_changed_at"`
+	NextCheckAt            *string  `json:"next_check_at"`
+	MaxPages               *int     `json:"max_pages"`
+	MaxCreditsPerRun       *int64   `json:"max_credits_per_run"`
+	PagesTracked           int      `json:"pages_tracked"`
+	IgnorePatterns         []string `json:"ignore_patterns"`
 }
 
 func monitorStatus(m monitorOut) string {
@@ -268,6 +281,9 @@ func monitorRows(m monitorOut) []ui.Row {
 		{Key: "last checked", Val: derefText(m.LastCheckedAt)},
 		{Key: "last changed", Val: derefText(m.LastChangedAt)},
 		{Key: "next check", Val: derefText(m.NextCheckAt)},
+	}
+	for _, pat := range m.IgnorePatterns {
+		rows = append(rows, ui.Row{Key: "ignore pattern", Val: pat})
 	}
 	if m.Scope == "site" {
 		maxPages := ""
@@ -310,7 +326,12 @@ var monitorsCreateCmd = &cobra.Command{
 are sent to --webhook, once --confirm-checks checks in a row have seen them.
 
 A site monitor (--site) needs --max-pages. --include and --exclude keep or drop pages
-by path pattern; --max-credits-per-run caps what one run may spend.`,
+by path pattern; --max-credits-per-run caps what one run may spend.
+
+--ignore-pattern (Go regular expression, repeatable, at most 20 of 200
+characters, none matching empty text) cuts every match before the text is
+compared, on page and site monitors. Without --selector the text is markdown, so
+some characters are escaped ("visit_scheme" reads "visit\_scheme").`,
 	Example: `  spicrawl monitors create https://example.com/status --every 30m --webhook 0190f3a2-7c1e-7d4b-9a2f-3b8e5c6d7e80
   spicrawl monitors create https://example.com --site --max-pages 100 --exclude '/tag/*' --max-credits-per-run 500 --every 1d`,
 	Args: cobra.ExactArgs(1),
@@ -355,11 +376,11 @@ var monitorsListCmd = &cobra.Command{
 		rows := make([][]string, 0, len(list.Data))
 		for _, m := range list.Data {
 			rows = append(rows, []string{
-				m.ID, m.Name, m.Scope, m.URL, monitorEveryText(m.IntervalSeconds), monitorStatus(m), partnerDash(derefText(m.LastChangedAt)),
+				m.ID, m.Name, m.Scope, m.URL, monitorEveryText(m.IntervalSeconds), monitorStatus(m), partnerDash(derefText(m.LastChangedAt)), strconv.Itoa(len(m.IgnorePatterns)),
 			})
 		}
 		u := outUI(p)
-		viewTable(p, u, []string{"ID", "NAME", "SCOPE", "URL", "EVERY", "STATUS", "LAST CHANGED"}, rows, func(col int, cell string) string {
+		viewTable(p, u, []string{"ID", "NAME", "SCOPE", "URL", "EVERY", "STATUS", "LAST CHANGED", "IGNORE PATTERNS"}, rows, func(col int, cell string) string {
 			if col == 5 {
 				return viewStatus(u, cell, []string{"enabled"}, []string{"disabled"})
 			}
@@ -389,7 +410,8 @@ var monitorsUpdateCmd = &cobra.Command{
 	Long: `Change the fields you pass; the rest stay as they are. A monitor's scope and URL cannot be
 changed: create another one. Empty values clear a field: --selector "" watches the main
 content again, --webhook "" detaches the endpoint, --max-credits-per-run 0 removes the cap.
---include and --exclude replace the whole list. --enable turns a disabled monitor back
+--ignore-pattern "" removes all patterns; changing them stores a new baseline
+quietly. --include, --exclude and --ignore-pattern replace the whole list. --enable turns a disabled monitor back
 on, clears its last error and checks it next.`,
 	Example: `  spicrawl monitors update 0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d70 --every 2h --confirm-checks 2
   spicrawl monitors update 0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d70 --enable`,
@@ -461,7 +483,8 @@ var monitorsCheckCmd = &cobra.Command{
 	Long: `Run one check now. It always fetches the page fresh and returns when the check is done.
 A change found here is recorded and sent like one from the schedule. An outcome of
 "failed" means the page could not be read; it counts toward the monitor's auto-disable,
-and the command exits 6 (upstream) after printing the outcome.`,
+and the command exits 6 (upstream) after printing the outcome, with the reason, the
+error code and the request id (see "spicrawl logs get") when the API gives them.`,
 	Example: `  spicrawl monitors check 0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d70`,
 	Args:    cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -471,10 +494,13 @@ and the command exits 6 (upstream) after printing the outcome.`,
 		}
 		p := Printer()
 		var res struct {
-			Outcome string         `json:"outcome"`
-			EventID *string        `json:"event_id"`
-			Credits int            `json:"credits"`
-			Run     *monitorRunOut `json:"run"`
+			Outcome   string         `json:"outcome"`
+			EventID   *string        `json:"event_id"`
+			Credits   int            `json:"credits"`
+			LastError string         `json:"last_error"`
+			ErrorCode string         `json:"error_code"`
+			RequestID string         `json:"request_id"`
+			Run       *monitorRunOut `json:"run"`
 		}
 		if err := partnerDecode(resp.Body, &res); err != nil {
 			return err
@@ -483,7 +509,11 @@ and the command exits 6 (upstream) after printing the outcome.`,
 		// answer is still printed, then the exit code says so (like scrape).
 		failed := error(nil)
 		if res.Outcome == "failed" {
-			failed = &ExitError{Code: exitcode.Upstream, Err: fmt.Errorf("monitor %s: the check failed: the page could not be read", args[0])}
+			why := "the page could not be read"
+			if res.LastError != "" {
+				why = output.PublicText(res.LastError)
+			}
+			failed = &ExitError{Code: exitcode.Upstream, Err: fmt.Errorf("monitor %s: the check failed: %s", args[0], why)}
 		}
 		if p.JSON {
 			if err := p.RawJSON(resp.Body); err != nil {
@@ -495,6 +525,15 @@ and the command exits 6 (upstream) after printing the outcome.`,
 			{Key: "outcome", Val: res.Outcome},
 			{Key: "change event", Val: derefText(res.EventID)},
 			{Key: "credits", Val: strconv.Itoa(res.Credits)},
+		}
+		for _, r := range []ui.Row{
+			{Key: "last error", Val: output.PublicText(res.LastError)},
+			{Key: "error code", Val: res.ErrorCode},
+			{Key: "request id", Val: res.RequestID},
+		} {
+			if r.Val != "" {
+				rows = append(rows, r)
+			}
 		}
 		if r := res.Run; r != nil {
 			pages := fmt.Sprintf("%d checked, %d skipped, %d changed, %d added, %d removed", r.Checked, r.Skipped, r.Changed, r.Added, r.Removed)

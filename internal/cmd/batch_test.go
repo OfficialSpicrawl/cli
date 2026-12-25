@@ -352,7 +352,7 @@ func TestBatchSubmitRegistersOnlyAcceptedScrapeFlags(t *testing.T) {
 	refused := []string{
 		"screenshot", "screenshot-full-page", "screenshot-selector", "screenshot-format", "screenshot-quality",
 		"extract", "ai", "ai-schema", "autoparse", "links", "session", "actions", "network-capture",
-		"no-cache", "cache-ttl", "allowed-status", "original-status", "no-parse-pdf", "mode",
+		"no-cache", "cache-ttl", "allowed-status", "original-status",
 	}
 	for _, name := range refused {
 		if f.Lookup(name) != nil {

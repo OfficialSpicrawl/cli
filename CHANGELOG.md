@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 — 2026-12-25: Hidden text, ignore patterns and batch retries
+
+- **Added:** `--exclude-hidden` on `spicrawl scrape`, `batch submit` and `crawl start` (`exclude_hidden`) drops text hidden by the `hidden` attribute or inline styles from markdown, text and JSON. Hiding done by a stylesheet or script is not detected.
+- **Added:** `spicrawl monitors create` and `update` take `--ignore-pattern` (repeatable, at most 20 of 200 characters; `--ignore-pattern ""` on update removes them). `monitors get` shows the patterns and `monitors list` counts them.
+- **Added:** a failed `spicrawl monitors check` prints the reason, error code and request id when the API gives them.
+- **Added:** `spicrawl batch submit` takes `--mode auto` and `--no-parse-pdf`, which the API now accepts on batch; batch items also parse PDFs to text.
+- **Changed:** the API now tries a blocked batch item that names no engine again with JavaScript rendering, then a full browser, charging only the step that returned the page. `--max-cost 1` or `--render=false` limits it.
+- **Changed:** the API now renders crawl and map pages only when the plain fetch is not enough. A crawl with no render option is estimated at 2 credits a page; `--render=false` keeps 1. The help says so, and documents `source: start` in `map --json` and the `error` of a completed crawl that fetched no page.
+- **Changed:** the help and README explain when a page is rendered and the `PAGE_INCOMPLETE`, `PAGE_FALLBACK` and `PAGE_MOSTLY_HIDDEN` warnings, and say a monitor check is 1 credit with or without `--js`.
+- **Changed:** `spicrawl schema` carries the new fields.
+
 ## 0.6.1 — 2026-12-16: Audit estimate in the help
 
 - **Fixed:** `spicrawl audit start --help` left the social profiles out of the credit estimate. It also counts 2 fetches for each profile (5 profiles unless you pass `--social`), so a default audit is estimated at 75 credits. The number the command prints was always right, and you are still charged only for what was fetched.

@@ -69,6 +69,18 @@ Output
   --jsonl prints that same object as one compact JSON line, in every mode
   (also on a terminal), so a single scrape can be appended to a .jsonl file.
 
+Rendering and warnings
+  Without --render, --stealth or --mode the plain fetch comes first, and the page
+  is rendered only when that is blocked, nearly empty or an empty app shell. A
+  page that already has text and adds more by script needs --render.
+
+  Warnings go to stderr (and "warnings" in JSON). PAGE_INCOMPLETE: the page came
+  back but looks like an error screen, a loading placeholder or untranslated
+  text keys. PAGE_FALLBACK: a later try returned less text or a broken page, so
+  the earlier, fuller page is what you got. PAGE_MOSTLY_HIDDEN: --exclude-hidden
+  removed most of the page's text; if the page only fades its content in, retry
+  without it.
+
 Target status
   A site that answers with an error is still a successful API call: the API
   returns HTTP 200 with the site's status in X-Target-Status (envelope

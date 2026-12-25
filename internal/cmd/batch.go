@@ -31,7 +31,7 @@ import (
 // charges nothing, because the batch worker cannot run it: actions,
 // screenshot*, network_capture, extract, extract_preset, ai_extract,
 // autoparse, links, session_id, cache/cache_ttl, original_status,
-// allowed_status_codes, parse_pdf=true, mode=auto and response_format=pdf.
+// allowed_status_codes and response_format=pdf.
 // Offering flags for them would only produce that 400. Everything accepted is
 // applied by the worker, except max_cost, which is enforced when the job is
 // priced.
@@ -42,10 +42,11 @@ var batchSubmitScrapeFlags = map[string]string{
 	"body":             "",
 	"format":           "response_format: html|markdown|text (json is scrape-only; pdf is refused on batch)",
 	"method":           "HTTP method sent to the target (default GET; non-GET only on non-rendered items)",
-	"render":           "",
+	"render":           "force JavaScript rendering, 1 credit (js_render); leave unset and only a blocked page is rendered (a page that adds text by script needs --render); --render=false forces a plain fetch",
 	"stealth":          "",
 	"impersonate":      "",
 	"engine":           "",
+	"mode":             "auto: try a blocked page again with JavaScript rendering, then a full browser (the default when no engine is named)",
 	"premium-proxy":    "",
 	"country":          "",
 	"proxy":            "",
@@ -60,6 +61,8 @@ var batchSubmitScrapeFlags = map[string]string{
 	"no-main-content":  "",
 	"include":          "",
 	"exclude":          "",
+	"exclude-hidden":   "drop text hidden by the hidden attribute or inline styles; markdown and text items only, so it needs --format (no effect on the default html)",
+	"no-parse-pdf":     "",
 	"max-cost":         "refuse the job if any one item could cost more credits than this",
 }
 
@@ -139,8 +142,16 @@ Each item is one fetch or render, returned as html (default), markdown or text
 (--format). Batch has no JSON envelope: for that, use "spicrawl scrape --format json".
 Only the scrape flags batch accepts are offered here; the API refuses screenshots,
 extraction (extract, ai_extract, autoparse, links), actions, sessions, network
-capture, cache controls, mode=auto and pdf output on batch with a 400 before
+capture, cache controls and pdf output on batch with a 400 before
 anything is charged. Use "spicrawl scrape" for those.
+
+An item that names no engine (no --render, --stealth or --mode) tries a plain
+fetch first; a blocked page is tried again with JavaScript rendering, then a
+full browser. Only the step that returned the page is charged; up to 2 credits
+per URL (more on a residential exit) are reserved at submit and the rest is
+returned. --max-cost 1 leaves off the full browser, --render=false keeps the
+plain fetch. A page that has text and adds more by script needs --render.
+
 --render-wait is the render delay in ms (the scrape "wait" field); --wait waits
 for the job.`,
 	Example: `  # One URL per line, rendered, wait for completion, then fetch results
