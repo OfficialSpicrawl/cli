@@ -88,6 +88,8 @@ func init() {
 		goldenCase{name: "monitors_human/check_unchanged", human: true, args: []string{"monitors", "check", mon}, server: bmServe("POST /v1/monitors/{id}/check", 200, `{"outcome":"unchanged","event_id":null,"credits":1,"run":null}`)},
 		goldenCase{name: "monitors_human/check_site", human: true, args: []string{"monitors", "check", mon}, server: bmServe("POST /v1/monitors/{id}/check", 200, `{"outcome":"changed","event_id":"0190f600-0000-7000-8000-000000000002","credits":40,"run":{"checked":40,"skipped":2,"changed":2,"added":1,"removed":0,"credits":40,"truncated":true}}`)},
 		goldenCase{name: "monitors_human/check_failed", human: true, args: []string{"monitors", "check", mon}, server: bmServe("POST /v1/monitors/{id}/check", 200, `{"outcome":"failed","event_id":null,"credits":0,"run":null}`)},
+		goldenCase{name: "monitors_human/check_failed_detail", human: true, args: []string{"monitors", "check", mon}, server: bmServe("POST /v1/monitors/{id}/check", 200, `{"outcome":"failed","event_id":null,"credits":0,"run":null,"last_error":"blocked by challenge page","error_code":"ERR::UPSTREAM::CHALLENGE","request_id":"01M0FK1EP2E7FBMWAR7W10SMXW"}`)},
+		goldenCase{name: "monitors/create_ignore", args: []string{"monitors", "create", "https://example.com", "--ignore-pattern", "a{1,3}", "--ignore-pattern", "[0-9]+ views"}, server: bmServe("POST /v1/monitors", 201, bmMon)},
 		goldenCase{name: "monitors_human/changes", human: true, args: []string{"monitors", "changes", mon, "--limit", "2"}, server: bmServe("GET /v1/monitors/{id}/changes", 200, bmChanges)},
 		goldenCase{name: "monitors_human/pages", human: true, args: []string{"monitors", "pages", mon, "--cursor", "cur_1"}, server: bmServe("GET /v1/monitors/{id}/pages", 200, bmPages)},
 

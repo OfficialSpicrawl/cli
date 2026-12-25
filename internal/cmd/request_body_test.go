@@ -106,3 +106,14 @@ func correctedRequestOf(t *testing.T, fix string) string {
 	t.Helper()
 	return correctedRequest(&api.Problem{Fix: json.RawMessage(fix)})
 }
+
+func TestExcludeHiddenIsSent(t *testing.T) {
+	srv, reqs := newRecordingServer(t, scrapeMarkdownHandler)
+	_, stderr, code := scrapeRunCLI(t, srv.URL, "scrape", "https://example.com", "--exclude-hidden")
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %s", code, stderr)
+	}
+	if got := scrapeTestBody(t, reqs)["exclude_hidden"]; got != true {
+		t.Errorf("exclude_hidden = %#v", got)
+	}
+}

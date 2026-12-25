@@ -68,9 +68,14 @@ var mapCmd = &cobra.Command{
 Nothing but the discovery fetches is billed. The answer is immediate.
 
 URLs are printed one per line, also when stdout is piped: the list is the
-data. --json prints the API's answer unchanged (links with source and lastmod,
+data. --json prints the API's answer unchanged (links with source and lastmod;
+source is sitemap, links or start, the start URL when no sitemap lists it;
 total, truncated, complete, credits_charged). Whether the list was cut at
---limit, or a sitemap could not be read, is reported on stderr.
+--limit, or a sitemap could not be read or the site has none, is reported on
+stderr.
+
+The start page is fetched plain and read in a browser only if that is blocked
+or empty. --render always renders it, --render=false never does.
 
 --include and --exclude take path patterns where * matches any characters;
 --exclude wins. --sitemap is include (default), skip (links only) or only
@@ -143,7 +148,7 @@ total, truncated, complete, credits_charged). Whether the list was cut at
 			p.Warn("more URLs matched than --limit; raise --limit (up to 10000) or narrow with --include")
 		}
 		if !m.Complete {
-			p.Warn("not every sitemap was read, so the list may be incomplete")
+			p.Warn("no sitemap, or not every sitemap was read, so the list may be incomplete")
 		}
 		p.Info("%d URLs, %d credits", m.Total, m.CreditsCharged)
 		return nil
@@ -179,6 +184,7 @@ var (
 	crawlStartMaxCredits  int
 	crawlStartFormat      string
 	crawlStartMain        bool
+	crawlStartHidden      bool
 	crawlStartLinks       bool
 	crawlStartRender      bool
 	crawlStartMode        string
@@ -194,14 +200,20 @@ var crawlStartCmd = &cobra.Command{
 	Short: "Start a crawl; with --wait, follow it until it finishes",
 	Long: `Start a crawl and print its id and credit estimate. --limit, the most pages to
 discover, is required and capped by your plan (100 on Free, 1,000 on Starter,
-10,000 on Pro and Enterprise). The estimate is --limit times the price of one
-page (1 credit, also with --render): an upper bound, not a charge. --max-credits
-is a hard cap: the crawl stops when the next page would pass it.
+10,000 on Pro and Enterprise). The estimate is --limit times the dearest price
+of one ordinary page (2 credits by default or with --mode auto, otherwise 1): a
+worst case, not a charge. --max-credits is a hard cap: the crawl stops when the
+next page would pass it.
+
+Without --render or --mode each page is fetched plain first and rendered only if
+that is blocked, thin or incomplete, billed at the step that returned it (1 or 2
+credits). --render=false keeps the plain fetch at 1 credit.
 
 Two crawls can run at once; a third is refused with a 409.
 
---links adds each page's absolute links as "links". --format, --main-content, --render, --mode, --wait-for and
---wait-for-timeout are how each page is fetched, as on "spicrawl scrape".
+--links adds each page's absolute links as "links". --format, --main-content,
+--exclude-hidden, --render, --mode, --wait-for and --wait-for-timeout are how
+each page is fetched, as on "spicrawl scrape".
 --wait polls until the crawl finishes and prints it (exit 11 if --max-wait
 elapses first, exit 4 if it failed or was cancelled); resume with
 "spicrawl crawl status <id> --wait".`,
@@ -246,6 +258,7 @@ elapses first, exit 4 if it failed or was cancelled); resume with
 			"format":           func() { opts["response_format"] = crawlStartFormat },
 			"main-content":     func() { opts["main_content_only"] = crawlStartMain },
 			"render":           func() { opts["js_render"] = crawlStartRender },
+			"exclude-hidden":   func() { opts["exclude_hidden"] = crawlStartHidden },
 			"mode":             func() { opts["mode"] = crawlStartMode },
 			"wait-for":         func() { opts["wait_for"] = crawlStartWaitFor },
 			"wait-for-timeout": func() { opts["timeout"] = crawlStartWaitTimeout },
@@ -304,7 +317,8 @@ var crawlStatusCmd = &cobra.Command{
 	Short: "Show a crawl and its page counts; --wait follows it to the end",
 	Long: `Show GET /v1/crawl/{id}: its status (running, completed, cancelled or failed),
 page counts and credits used. A crawl is failed when no page succeeded and
-something went wrong; "error" says what.
+something went wrong; "error" says what. A completed crawl that fetched no page
+because of --max-credits says so in "error" too.
 
 With --wait, poll until the crawl finishes and print it. If --max-wait elapses
 first it prints the last state seen and exits 11; a crawl that ends failed or
@@ -675,7 +689,7 @@ func init() {
 	f.StringArrayVar(&mapExclude, "exclude", nil, "drop paths that match; wins over --include (repeatable)")
 	f.StringVar(&mapSitemap, "sitemap", "", "include (sitemaps and the start page's links, default), skip (links only) or only (sitemaps only)")
 	f.BoolVar(&mapSubdomains, "subdomains", false, "also keep subdomains of the start host")
-	f.BoolVar(&mapRender, "render", false, "render the start page in a browser before reading its links")
+	f.BoolVar(&mapRender, "render", false, "always render the start page in a browser; --render=false never does (default: only if the plain fetch is blocked or empty)")
 	rootCmd.AddCommand(mapCmd)
 
 	s := crawlStartCmd.Flags()
@@ -689,8 +703,9 @@ func init() {
 	s.IntVar(&crawlStartMaxCredits, "max-credits", 0, "hard cap on credits; queued pages become over_budget when it is reached")
 	s.StringVar(&crawlStartFormat, "format", "", "page format: markdown (default), html, text or json")
 	s.BoolVar(&crawlStartMain, "main-content", false, "keep only the main article of each page")
+	s.BoolVar(&crawlStartHidden, "exclude-hidden", false, "drop text hidden by the hidden attribute or inline styles from each page")
 	s.BoolVar(&crawlStartLinks, "links", false, "return each page's links (absolute URLs) as links on the page")
-	s.BoolVar(&crawlStartRender, "render", false, "render each page in a browser (1 credit a page, same as a fetch)")
+	s.BoolVar(&crawlStartRender, "render", false, "always render each page, 1 credit; --render=false keeps the plain fetch (default: render only if blocked, thin or incomplete, 1 or 2 credits)")
 	s.StringVar(&crawlStartMode, "mode", "", "auto: escalate through tiers until one succeeds")
 	s.StringVar(&crawlStartWaitFor, "wait-for", "", "CSS selector to wait for on each page")
 	s.IntVar(&crawlStartWaitTimeout, "wait-for-timeout", 0, "cap on --wait-for, ms")

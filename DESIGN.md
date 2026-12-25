@@ -155,7 +155,7 @@ spicrawl scrape <url|-> [flags]                   POST /v1/scrape
   --block images,fonts,...
   --header 'Name: value' (repeatable)            custom_headers
   --extract JSON|@file  --ai PROMPT  --ai-schema JSON|@file  --autoparse  --links
-  --main-content/--no-main-content  --include SEL  --exclude SEL  --no-parse-pdf
+  --main-content/--no-main-content  --include SEL  --exclude SEL  --exclude-hidden  --no-parse-pdf
   --actions JSON|@file  --network-capture JSON|@file
   --screenshot  --screenshot-full-page  --screenshot-selector SEL  --screenshot-format F
   --no-cache  --cache-ttl S  --max-cost N  --allowed-status 403  --original-status
@@ -184,7 +184,7 @@ spicrawl map <url> [--limit N] [--include P ...] [--exclude P ...] [--sitemap in
                                                 POST /v1/map; URLs one per line even when piped (the list is the data, like `docs`),
                                                 only --json prints the API's answer; truncated/incomplete notes go to stderr
 spicrawl crawl start <url> --limit N [--max-depth N] [--include P ...] [--exclude P ...] [--subdomains] [--sitemap S]
-                     [--ignore-query] [--max-credits N] [--format F] [--main-content] [--render] [--mode M]
+                     [--ignore-query] [--max-credits N] [--format F] [--main-content] [--exclude-hidden] [--render] [--mode M]
                      [--wait-for SEL] [--wait-for-timeout MS] [--wait] [--poll 5s] [--max-wait 30m]
 spicrawl crawl status <id> [--wait] [--poll 5s] [--max-wait 30m]   exit 11 when it gives up, 4 if failed/cancelled
 spicrawl crawl pages <id> [--status S] [--limit N] [--cursor C] [--all]   --all merges the pages in --json
@@ -251,7 +251,7 @@ spicrawl webhooks update <id> [--url U] [--name N] [--events a,b] [--format F] [
 spicrawl webhooks delete <id> [--yes] | test <id> | rotate-secret <id> (prints the new secret once)
 spicrawl webhooks deliveries <id> [--limit N]     newest first, 1 to 100
 spicrawl monitors create <url> [--name N] [--selector S] [--every 30m|1h|1d|SECONDS] [--webhook ID]
-                               [--confirm-checks N] [--js]
+                               [--confirm-checks N] [--js] [--ignore-pattern RE ...]
                                [--site --max-pages N --include P --exclude P --max-credits-per-run N]
 spicrawl monitors list | get <id>
 spicrawl monitors update <id> [flags as create, minus --site] [--enable | --disable]

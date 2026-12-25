@@ -236,3 +236,20 @@ func TestMonitorsUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestMonitorIgnorePatternsSentAsTyped(t *testing.T) {
+	for _, want := range [][]string{{" "}, {" ", " x "}, {""}} {
+		args := []string{"monitors", "update", "m1"}
+		for _, p := range want {
+			args = append(args, "--ignore-pattern", p)
+		}
+		if len(want) == 1 && want[0] == "" {
+			want = []string{} // the explicit clear
+		}
+		_, code, r := bmRun(t, "PATCH /v1/monitors/m1", pgReply{status: 200, body: `{}`}, args...)
+		if code != 0 {
+			t.Fatalf("%q: exit %d", args, code)
+		}
+		bmWant(t, r, "PATCH", "/v1/monitors/m1", map[string]any{"ignore_patterns": want})
+	}
+}

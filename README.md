@@ -244,6 +244,10 @@ spicrawl scrape https://example.com/docs --format markdown \
   --include 'article' --exclude 'nav' --exclude '.cookie-banner'
 ```
 
+`--exclude-hidden` also drops text hidden by the `hidden` attribute or inline styles (not hiding done by a stylesheet or script), in `markdown`, `text` and `json`; it works on `scrape`, `batch submit` and `crawl start`. On `batch submit` it applies only to `markdown` and `text` items, so pass `--format`: with the default `html` it does nothing.
+
+A warning on stderr says when a result may not be the whole page: `PAGE_INCOMPLETE` (it looks like an error screen, a loading placeholder or untranslated text keys), `PAGE_FALLBACK` (a later try returned less text or a broken page, so you got the earlier, fuller one) and `PAGE_MOSTLY_HIDDEN` (`--exclude-hidden` removed most of the text; if the page only fades its content in, retry without it).
+
 Add `--meta` to print the engine, credits, cache state, target status and request id to stderr. A target site that answers outside 2xx exits 6; accept a status with `--allowed-status 404`, and cap spend per request with `--max-cost`.
 
 ### How to send a POST request body
@@ -265,7 +269,7 @@ spicrawl scrape https://example.com/form --method POST --request-body-file body.
 spicrawl scrape https://example.com/pricing --render --wait-for '.plans' --format markdown
 ```
 
-Leave `--render` off for normal and blocked pages: with no render options, Spicrawl fetches the page and renders it only when the fetch is blocked or an empty script shell (1 credit for a fetch or a JavaScript render, 2 for a full browser; failures cost 0). Pass `--render` when a page loads part of its content with scripts, or when you need `--wait-for`, `--actions` or a screenshot; it forces JavaScript rendering for 1 credit. `--render=false` forces a plain fetch. Browser-only options (`--wait-for`, `--block`, `--actions`, `--network-capture`) need `--render` or `--mode auto`; without one the API refuses the request with a 400. `--wait-for` waits for a CSS selector (capped by `--wait-for-timeout`), `--wait` adds a fixed delay in milliseconds, and `--block images,fonts` skips resources you do not need.
+Leave `--render` off for normal and blocked pages: with no render options, Spicrawl fetches the page and renders it only when the fetch is blocked, nearly empty or an empty app shell (1 credit for a fetch or a JavaScript render, 2 for a full browser; failures cost 0). A page that already has text and adds more by script needs `--render`. Pass it too when you need `--wait-for`, `--actions` or a screenshot; it forces JavaScript rendering for 1 credit. `--render=false` forces a plain fetch. Browser-only options (`--wait-for`, `--block`, `--actions`, `--network-capture`) need `--render` or `--mode auto`; without one the API refuses the request with a 400. `--wait-for` waits for a CSS selector (capped by `--wait-for-timeout`), `--wait` adds a fixed delay in milliseconds, and `--block images,fonts` skips resources you do not need.
 
 ### How to extract structured data from a web page
 
@@ -307,18 +311,18 @@ spicrawl batch results "$id" --all -o results.jsonl
 spicrawl batch retry "$id"                  # re-run the failed items
 ```
 
-Each batch item is one fetch or render, returned as `html` (the default), `markdown` or `text` with `--format`. Batch has no JSON envelope; `spicrawl scrape --format json` returns it. Screenshots, extraction (`--extract`, `--links`), actions, sessions, cache controls and PDF output are refused with a 400 at submit, before anything is queued or charged; use `spicrawl scrape - --concurrency 8 < urls.txt` for those. `batch wait` and `batch submit --wait` print the final job either way, and exit 4 when it ended `failed` or `cancelled`, so a script can tell it from `completed`; partial results stay readable with `batch results`. Results stay readable until the job's `results_expire_at` (72 hours after submission by default). More in the [batch guide](https://docs.spicrawl.com/cli/batch).
+An item that names no engine (no `--render`, `--stealth` or `--mode`) tries a plain fetch first; a blocked page is tried again with JavaScript rendering, then a full browser, and only the step that returned the page is charged (up to 2 credits per URL, more on a residential exit, are reserved at submit and the rest returned; `--max-cost 1` leaves off the full browser, `--render=false` keeps the plain fetch). Each item is returned as `html` (the default), `markdown` or `text` with `--format`. Batch has no JSON envelope; `spicrawl scrape --format json` returns it. Screenshots, extraction (`--extract`, `--links`), actions, sessions, cache controls and PDF output are refused with a 400 at submit, before anything is queued or charged; use `spicrawl scrape - --concurrency 8 < urls.txt` for those. `batch wait` and `batch submit --wait` print the final job either way, and exit 4 when it ended `failed` or `cancelled`, so a script can tell it from `completed`; partial results stay readable with `batch results`. Results stay readable until the job's `results_expire_at` (72 hours after submission by default). More in the [batch guide](https://docs.spicrawl.com/cli/batch).
 
 ### How to map and crawl a whole site
 
-`spicrawl map` lists a site's URLs from its sitemaps and the links on the start page. They are printed one per line, also when piped, so the list feeds `batch` or `xargs`; `--json` prints the API's answer (with each URL's `source` and `lastmod`). Whether the list was cut at `--limit` or a sitemap could not be read is said on stderr.
+`spicrawl map` lists a site's URLs from its sitemaps and the links on the start page. They are printed one per line, also when piped, so the list feeds `batch` or `xargs`; `--json` prints the API's answer (with each URL's `source` and `lastmod`; `source` is `sitemap`, `links` or `start`, the start URL when no sitemap lists it). Whether the list was cut at `--limit`, or a sitemap could not be read or the site has none, is said on stderr.
 
 ```sh
 spicrawl map https://docs.example.com --include '/docs/*' --exclude '/docs/old/*' --limit 500 > urls.txt
 spicrawl batch submit urls.txt --format markdown --wait
 ```
 
-`spicrawl crawl` fetches the pages too, in the background. `--limit` is required, and each page is billed as the scrape it is (1 credit, also with `--render`); `--max-credits` is a hard cap. Every page carries its `metadata` (`title`, `description`, `lang`, `canonical`). Content stays readable for 72 hours after the crawl finishes, and `robots.txt` is always honoured. Two crawls can run at once; a third is refused with a 409.
+`spicrawl crawl` fetches the pages too, in the background. `--limit` is required, and each page is billed as the scrape it is; `--max-credits` is a hard cap. Without `--render` or `--mode` a page is fetched plain first and rendered only if that is blocked, thin or incomplete (1 or 2 credits, and the estimate counts 2 a page); `--render=false` keeps the plain fetch at 1. Every page carries its `metadata` (`title`, `description`, `lang`, `canonical`). Content stays readable for 72 hours after the crawl finishes, and `robots.txt` is always honoured. Two crawls can run at once; a third is refused with a 409.
 
 ```sh
 id=$(spicrawl crawl start https://docs.example.com --limit 200 --include '/docs/*' --json | jq -r .id)
@@ -429,13 +433,16 @@ spicrawl monitors create https://example.com/pricing --selector '.plan-price' --
 
 # Watch every blog post on the site, once a day, with a credit cap per run
 spicrawl monitors create https://example.com --site --max-pages 200 --include '/blog/*' --every 1d --max-credits-per-run 300
+
+# Keep dates and counters from raising changes
+spicrawl monitors update <id> --ignore-pattern 'Updated [0-9]{4}-[0-9]{2}-[0-9]{2}' --ignore-pattern '[0-9,]+ views'
 spicrawl monitors changes <id> --limit 5
 spicrawl monitors pages <id>
 spicrawl monitors latest --unreviewed   # changes nobody has marked reviewed
 spicrawl monitors review <id>           # mark a monitor's latest change reviewed (--undo clears it)
 ```
 
-`--every` takes seconds, or `30m`, `1h` or `1d`. A monitor's first check records a baseline and sends no event. `monitors check <id>` runs one check now. A monitor disables itself after repeated failures or when it runs out of credits; `monitors update <id> --enable` turns it back on.
+`--every` takes seconds, or `30m`, `1h` or `1d`. A monitor's first check records a baseline and sends no event. `monitors check <id>` runs one check now; a failed one prints why, with the error code and request id when the API gives them. `--ignore-pattern` (Go regular expression, repeatable, at most 20 of 200 characters) cuts matching text before it is compared. A monitor disables itself after repeated failures or when it runs out of credits; `monitors update <id> --enable` turns it back on.
 
 `webhooks create` and `webhooks rotate-secret` print the signing secret once, on stdout. Store it then: it is never returned again. Deliveries are signed with it; `rotate-secret` issues a new one, so update the receiving end before or as you rotate. `webhooks update <id> --disable` stops deliveries until you enable it again.
 
@@ -507,7 +514,7 @@ Settings resolve in this order: command-line flag, environment variable, config 
 
 ## Beta limitations and coming soon
 
-Spicrawl is in beta. Coming soon: AI extraction (`--ai`, `--ai-schema`), the cloud browser (`spicrawl browser url`), the managed proxy pool (`--premium-proxy`, `--country`, `--sticky-key`), stealth mode (`--stealth`), the `spicrawl.com/install.sh` installer and Homebrew. Today there is no whole-site crawl or sitemap command: collect URLs with `--links` and scrape or batch the list.
+Spicrawl is in beta. Coming soon: AI extraction (`--ai`, `--ai-schema`), the cloud browser (`spicrawl browser url`), the managed proxy pool (`--premium-proxy`, `--country`, `--sticky-key`), stealth mode (`--stealth`), the `spicrawl.com/install.sh` installer and Homebrew.
 
 ## FAQ
 
@@ -517,7 +524,7 @@ Run `npx @spicrawl/cli scrape <url> --format markdown -o page.md` with `SPICRAWL
 
 ### How do I save many web pages as Markdown?
 
-Put the URLs in a file and run `spicrawl scrape - --format markdown --concurrency 8 < urls.txt > pages.jsonl`. To collect a page's links first, run `spicrawl scrape <url> --links --json | jq -r '.links[]'`; there is no whole-site crawl command yet.
+Put the URLs in a file and run `spicrawl scrape - --format markdown --concurrency 8 < urls.txt > pages.jsonl`. For a whole site, `spicrawl map <url>` lists its URLs and `spicrawl crawl start <url> --limit N` reads them.
 
 ### How many URLs can one batch job take?
 
@@ -525,7 +532,7 @@ Up to 10,000 URLs, and 1 MiB of request body, per `spicrawl batch submit`. A job
 
 ### Does it render JavaScript?
 
-Yes. Left unset, Spicrawl renders only when a page is blocked or an empty script shell. Pass `--render` (1 credit) when a page loads part of its content with scripts; `--render=false` forces a plain fetch, and `--wait-for '<css selector>'` waits for the content (with `--render` or `--mode auto`). Screenshots and PDF are rendered in a full browser automatically; you do not pick one.
+Yes. Left unset, Spicrawl renders only when the fetch is blocked, nearly empty or an empty app shell. Pass `--render` (1 credit) when a page already has text and adds more by script; `--render=false` forces a plain fetch, and `--wait-for '<css selector>'` waits for the content (with `--render` or `--mode auto`). Screenshots and PDF are rendered in a full browser automatically; you do not pick one.
 
 ### Is Spicrawl free?
 
