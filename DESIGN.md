@@ -25,6 +25,9 @@ never invent a field the API does not accept (the API rejects unknown fields).
    result array with a `{"kind": "report", connected, skipped, api_key (masked),
    next}` element, the summary a person reads on stderr.
    `internal/cmd/json_stderr_test.go` runs every golden case against this.
+   The API's `X-Spicrawl-Notice` header (about the caller's account) is one
+   stderr line after the command: never with `--json` or `-q`, and in JSON mode
+   only when stderr is a terminal.
    An empty result is not data either: in human mode an empty list
    (`sessions list`, `logs`, `batch list`, `batch results`) prints nothing on
    stdout and its one-line message ("no sessions") on stderr, and `-q`

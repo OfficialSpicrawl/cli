@@ -467,6 +467,7 @@ All four call the same Spicrawl API with the same API key and the same credits.
 ## Built for scripts and AI agents
 
 - **stdout is data only.** Progress, warnings and errors go to stderr; `-q` silences progress.
+- **Account notices** about your trial usage, when the API sends one, are one `Spicrawl account notice: ...` line on stderr after the command. Never with `--json` or `-q`; when stdout is piped, only if stderr is a terminal.
 - **JSON when piped.** Output is JSON whenever stdout is not a terminal; `--json` forces it and `--jsonl` prints one compact object per line (`docs` and `schema` print their document as is).
 - **Never prompts without a TTY.** `login` without a key exits 2; `init`, `batch cancel` and `sessions delete` need `--yes` without a terminal.
 - **Errors are machine-readable.** In JSON mode a failed API call writes the API's RFC 7807 problem document (`code`, `retryable`, `retry_after_seconds`, `diagnostics.hint`) to stderr; other failures write `{"error", "exit_code"}`.

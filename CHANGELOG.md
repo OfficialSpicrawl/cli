@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Added:** when the API sends a notice about your account's trial usage (`X-Spicrawl-Notice`), the command prints it once on stderr after it finishes, as `Spicrawl account notice: ...`. Never on stdout, and never with `--json` or `-q`; when stdout is piped, only if stderr is a terminal.
+
 ## 0.7.0 — 2026-12-25: Hidden text, ignore patterns and batch retries
 
 - **Added:** `--exclude-hidden` on `spicrawl scrape`, `batch submit` and `crawl start` (`exclude_hidden`) drops text hidden by the `hidden` attribute or inline styles from markdown, text and JSON. Hiding done by a stylesheet or script is not detected.
