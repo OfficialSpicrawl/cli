@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -39,11 +40,46 @@ type Client struct {
 	Wait func(method, path string) (done func())
 }
 
+// OnNotice, when set, receives the X-Spicrawl-Notice header of any API answer,
+// success or error: one line about the caller's own account, already cleaned.
+// It is package-wide so that every Client reports to one place; calls may be
+// concurrent.
+var OnNotice func(notice string)
+
+type noticeTransport struct{}
+
+func (noticeTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	resp, err := http.DefaultTransport.RoundTrip(r)
+	if err == nil && OnNotice != nil {
+		if n := cleanNotice(resp.Header.Get("X-Spicrawl-Notice")); n != "" {
+			OnNotice(n)
+		}
+	}
+	return resp, err
+}
+
+var terminalEscape = regexp.MustCompile(`\x1b\[[0-?]*[ -/]*[@-~]`)
+
+// cleanNotice treats the header as untrusted: terminal escapes and anything but
+// printable ASCII are dropped, and it is cut at 300 characters.
+func cleanNotice(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < 0x20 || r > 0x7e {
+			return -1
+		}
+		return r
+	}, terminalEscape.ReplaceAllString(s, ""))
+	if len(s) > 300 {
+		s = s[:300]
+	}
+	return strings.TrimSpace(s)
+}
+
 func New(baseURL, apiKey string, timeout time.Duration) *Client {
 	return &Client{
 		BaseURL: strings.TrimRight(baseURL, "/"),
 		APIKey:  apiKey,
-		HTTP:    &http.Client{Timeout: timeout, CheckRedirect: noMethodChangingRedirect},
+		HTTP:    &http.Client{Timeout: timeout, CheckRedirect: noMethodChangingRedirect, Transport: noticeTransport{}},
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -165,8 +166,40 @@ type ExitError struct {
 func (e *ExitError) Error() string { return e.Err.Error() }
 func (e *ExitError) Unwrap() error { return e.Err }
 
+// The API's account notice (api.OnNotice): kept while the command runs and
+// printed once after it, so it cannot land in a spinner or a full-screen view.
+var (
+	noticeMu sync.Mutex
+	notice   string
+)
+
+func init() {
+	api.OnNotice = func(n string) {
+		noticeMu.Lock()
+		defer noticeMu.Unlock()
+		notice = n
+	}
+}
+
+// printNotice writes the notice to stderr, never stdout. --quiet and --json
+// mute it. When JSON was picked only because stdout is piped, it shows only if
+// stderr is a terminal: a captured stderr there stays the problem document
+// (DESIGN.md).
+func printNotice() {
+	noticeMu.Lock()
+	n := notice
+	notice = ""
+	noticeMu.Unlock()
+	p := Printer()
+	if n == "" || p.Plain || (p.JSON && !p.UI().On()) {
+		return
+	}
+	ui.Fprintf(p.Err, "Spicrawl account notice: %s\n", n)
+}
+
 // Execute runs the CLI and returns the process exit code.
 func Execute() int {
+	defer printNotice()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	// cobra copies the context to a subcommand only when it has none, so a
